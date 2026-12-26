@@ -278,7 +278,7 @@ mod tests {
 
     #[tokio::test]
     async fn writes_csv_and_json() {
-        let dir = std::env::temp_dir().join(format!("dbdb-export-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("skibidi-export-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let csv = dir.join("a.csv");
         assert_eq!(write(rows(), csv.clone(), "csv", CancellationToken::new()).await, Ok(3));
@@ -328,7 +328,7 @@ mod tests {
     async fn exported(setup: &str, table: &str, extension: &str) -> String {
         static COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let count = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!("dbdb-table-{}-{count}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("skibidi-table-{}-{count}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("a.db");
         std::fs::write(&path, "").unwrap();

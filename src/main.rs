@@ -4,6 +4,8 @@
 extern crate gpui_kit as gpui;
 
 mod db;
+#[cfg(target_os = "linux")]
+mod graphics;
 mod install;
 mod ui;
 
@@ -14,15 +16,15 @@ use gpui_kit::*;
 use ui::{grid, query, shell, table, workspace};
 
 const USAGE: &str = "\
-dbdb – a fast database client for SQLite, PostgreSQL and MySQL
+Skibidi Rizz DB – a fast database client for SQLite, PostgreSQL and MySQL
 
 Usage:
-  dbdb                      Open the database that was used last
-  dbdb FILE                 Open a SQLite database
-  dbdb URL                  Open postgres://… or mysql://…
-  dbdb --install            Add dbdb to the applications menu (Linux)
-  dbdb --uninstall          Remove it again
-  dbdb --version";
+  skibidi-rizz-db                Open the database that was used last
+  skibidi-rizz-db FILE           Open a SQLite database
+  skibidi-rizz-db URL            Open postgres://… or mysql://…
+  skibidi-rizz-db --install      Add it to the applications menu (Linux)
+  skibidi-rizz-db --uninstall    Remove it again
+  skibidi-rizz-db --version";
 
 fn main() {
     let argument = std::env::args_os().nth(1).map(|argument| {
@@ -34,7 +36,7 @@ fn main() {
     match argument.as_deref() {
         None => {}
         Some("-h" | "--help") => return println!("{USAGE}"),
-        Some("-V" | "--version") => return println!("dbdb {}", env!("CARGO_PKG_VERSION")),
+        Some("-V" | "--version") => return println!("skibidi-rizz-db {}", env!("CARGO_PKG_VERSION")),
         Some(flag @ ("--install" | "--uninstall")) => {
             let result = if flag == "--install" { install::install() } else { install::uninstall() };
             match result {
@@ -53,9 +55,12 @@ fn main() {
     if cfg!(any(target_os = "linux", target_os = "freebsd"))
         && std::env::var_os("DISPLAY").is_none_or(|display| display.is_empty())
     {
-        fail("dbdb needs a desktop, but DISPLAY is not set. On Wayland, XWayland has to be installed.");
+        fail("Skibidi Rizz DB needs a desktop, but DISPLAY is not set. On Wayland, XWayland has to be installed.");
     }
 
+    #[cfg(target_os = "linux")]
+    graphics::choose();
+    Settings::move_old_folder();
     gpui_kit::application().with_assets(ui::Assets).run(move |cx| {
         gpui_kit::init(cx);
         ui::theme::init(&Settings::load(), cx);
@@ -73,7 +78,7 @@ fn main() {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::centered(None, size(px(1360.), px(860.)), cx)),
             window_min_size: Some(size(px(760.), px(480.))),
-            app_id: Some("dbdb".into()),
+            app_id: Some("skibidi-rizz-db".into()),
             ..TitleBar::window_options()
         };
         let window = gpui_kit::open_window(options, cx, move |window, cx| {
@@ -82,7 +87,7 @@ fn main() {
         cx.spawn(async move |_| {
             if let Err(error) = window.await {
                 fail(&format!(
-                    "dbdb could not open a window. It needs a driver for Vulkan or OpenGL.\n{error}"
+                    "Skibidi Rizz DB could not open a window. It needs a driver for Vulkan or OpenGL.\n{error}"
                 ));
             }
         })

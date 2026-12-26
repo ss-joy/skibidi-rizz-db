@@ -420,35 +420,60 @@ fn writer() -> &'static mpsc::Sender<Box<dyn FnOnce() + Send>> {
     })
 }
 
+/// Never touches a `new` folder that is already there.
+fn move_folder(old: &Path, new: &Path) -> Result<()> {
+    if new.exists() || !old.join("settings.json").is_file() {
+        return Ok(());
+    }
+    match std::fs::rename(old, new) {
+        // Another window that starts right now was faster.
+        Err(_) if new.exists() => Ok(()),
+        result => result.map_err(|e| {
+            format!("Could not rename {} to {}: {e}", old.display(), new.display())
+        }),
+    }
+}
+
 impl Settings {
     pub fn take_problem() -> Option<String> {
         PROBLEM.lock().unwrap().take()
     }
 
-    /// `DBDB_CONFIG_DIR`, or the platform's configuration directory.
+    /// `SKIBIDI_CONFIG_DIR`, or the platform's configuration directory.
     pub fn path() -> Option<PathBuf> {
-        let dir = std::env::var_os("DBDB_CONFIG_DIR").filter(|dir| !dir.is_empty());
-        let dir = dir.map(PathBuf::from).or_else(|| {
-            if cfg!(windows) {
-                std::env::var_os("APPDATA").map(|dir| PathBuf::from(dir).join("dbdb"))
-            } else if cfg!(target_os = "macos") {
-                home().map(|dir| dir.join("Library/Application Support/dbdb"))
-            } else {
-                std::env::var_os("XDG_CONFIG_HOME")
-                    .filter(|dir| !dir.is_empty())
-                    .map(PathBuf::from)
-                    .or_else(|| home().map(|dir| dir.join(".config")))
-                    .map(|dir| dir.join("dbdb"))
-            }
-        })?;
+        let dir = std::env::var_os("SKIBIDI_CONFIG_DIR").filter(|dir| !dir.is_empty());
+        let dir = dir.map(PathBuf::from).or_else(|| Some(Self::parent()?.join("skibidi-rizz-db")))?;
         Some(dir.join("settings.json"))
+    }
+
+    /// Where programs keep their folders with settings.
+    fn parent() -> Option<PathBuf> {
+        if cfg!(windows) {
+            std::env::var_os("APPDATA").map(PathBuf::from)
+        } else if cfg!(target_os = "macos") {
+            home().map(|dir| dir.join("Library/Application Support"))
+        } else {
+            std::env::var_os("XDG_CONFIG_HOME")
+                .filter(|dir| !dir.is_empty())
+                .map(PathBuf::from)
+                .or_else(|| home().map(|dir| dir.join(".config")))
+        }
+    }
+
+    /// The program was called dbdb at first. Takes over the folder from then.
+    pub fn move_old_folder() {
+        let Some(parent) = Self::parent() else { return };
+        if let Err(error) = move_folder(&parent.join("dbdb"), &parent.join("skibidi-rizz-db")) {
+            eprintln!("skibidi-rizz-db: {error}");
+            *PROBLEM.lock().unwrap() = Some(error);
+        }
     }
 
     pub fn load() -> Self {
         let Some(path) = Self::path() else { return Self::default() };
         Self::flush();
         Self::read(&path).unwrap_or_else(|error| {
-            eprintln!("dbdb: {error}");
+            eprintln!("skibidi-rizz-db: {error}");
             *PROBLEM.lock().unwrap() = Some(error);
             Self::default()
         })
@@ -488,7 +513,7 @@ impl Settings {
                 }
             };
             let problem = format!("{}\n{how} to {}", failed(&error), kept.display());
-            eprintln!("dbdb: {problem}");
+            eprintln!("skibidi-rizz-db: {problem}");
             *PROBLEM.lock().unwrap() = Some(problem);
             Ok(settings)
         })
@@ -545,7 +570,7 @@ impl Settings {
     pub fn update_later(change: impl FnOnce(&mut Self) + Send + 'static) {
         let write = move || {
             if let Err(error) = Self::write(change) {
-                eprintln!("dbdb: {error}");
+                eprintln!("skibidi-rizz-db: {error}");
             }
         };
         let _ = writer().send(Box::new(write));
@@ -770,7 +795,7 @@ mod tests {
     #[test]
     fn private_files_stay_private() {
         use std::os::unix::fs::{PermissionsExt as _, symlink};
-        let dir = std::env::temp_dir().join(format!("dbdb-private-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("skibidi-private-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (path, other) = (dir.join("settings.json"), dir.join("other"));
         std::fs::write(&other, "mine").unwrap();
@@ -787,8 +812,30 @@ mod tests {
     }
 
     #[test]
+    fn takes_over_the_old_folder() {
+        let dir = std::env::temp_dir().join(format!("skibidi-move-{}", std::process::id()));
+        let (old, new) = (dir.join("old"), dir.join("new"));
+        std::fs::create_dir_all(&old).unwrap();
+        // Nothing of ours in it.
+        move_folder(&old, &new).unwrap();
+        assert!(!new.exists());
+        std::fs::write(old.join("settings.json"), "1").unwrap();
+        std::fs::write(old.join("history.jsonl"), "h").unwrap();
+        move_folder(&old, &new).unwrap();
+        assert!(!old.exists());
+        assert_eq!(std::fs::read(new.join("history.jsonl")).unwrap(), b"h");
+        // Never replaces newer settings.
+        std::fs::create_dir(&old).unwrap();
+        std::fs::write(old.join("settings.json"), "2").unwrap();
+        move_folder(&old, &new).unwrap();
+        assert_eq!(std::fs::read(new.join("settings.json")).unwrap(), b"1");
+        assert!(old.exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn settings_are_never_lost() {
-        let dir = std::env::temp_dir().join(format!("dbdb-settings-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("skibidi-settings-{}", std::process::id()));
         let path = dir.join("settings.json");
         let add = |path: &Path, id: &str| {
             let config = ConnectionConfig { id: id.into(), ..ConnectionConfig::sqlite("/x") };

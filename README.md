@@ -1,16 +1,34 @@
-# dbdb
+# Skibidi Rizz DB
 
-A fast desktop client for SQLite, PostgreSQL and MySQL. It is one executable:
-no installer, no runtime, no configuration.
+A fast desktop client for SQLite, PostgreSQL and MySQL.
+
+## Installing
+
+**Ubuntu 22.04 or later, Debian 12 or later:** download the file ending in `.deb` from the
+[latest release](https://github.com/ss-joy/skibidi-rizz-db/releases/latest) and open it with a
+double click, then click **Install**. Skibidi Rizz DB is in the applications menu afterwards.
+
+If a double click does nothing, open a terminal in the download folder instead:
 
 ```sh
-./dist/dbdb                                      # open the last database, or pick one
-./dist/dbdb data.db                              # open a SQLite file
-./dist/dbdb postgres://user:password@host/db     # or mysql://…
-./dist/dbdb --install                            # optional: add it to the applications menu
+sudo apt install ./skibidi-rizz-db_*_amd64.deb
 ```
 
-`--install` copies the program to `~/.local/bin`; `--uninstall` removes it again.
+`sudo apt remove skibidi-rizz-db` removes it again; your saved connections stay.
+
+**Other Linux systems, or without installing:** the program is also a single executable,
+`skibidi-rizz-db`, that runs from anywhere, such as a USB stick.
+
+```sh
+chmod +x skibidi-rizz-db                             # once, after downloading
+./skibidi-rizz-db                                    # open the last database, or pick one
+./skibidi-rizz-db data.db                            # open a SQLite file
+./skibidi-rizz-db postgres://user:password@host/db   # or mysql://…
+./skibidi-rizz-db --install                          # optional: add it to the applications menu
+```
+
+`--install` copies the program to `~/.local/bin`; `--uninstall` removes it again. With the
+`.deb` you need neither.
 
 ## Using it
 
@@ -44,7 +62,7 @@ no installer, no runtime, no configuration.
   or Enter takes one, ↓ and ↑ choose, Esc closes the list, Ctrl+Space opens it.
 - **History** in a query tab, or Ctrl+H anywhere, lists the queries you ran, also
   before the last start. Type to search, click one to open it in a query tab, or
-  click ▷ to run it again. Queries that change data, call a function dbdb does not
+  click ▷ to run it again. Queries that change data, call a function Skibidi Rizz DB does not
   know, or ran in another database, are only opened, so that you can look at them
   first.
 - The house at the top left leads back to all connections.
@@ -104,14 +122,14 @@ value in the meantime. A row marked to be deleted is deleted even if someone cha
 its other values. In a table without a key, all values together have to
 match exactly one row. Rows are deleted first, then changed, then added. MySQL tables
 without transactions, such as MyISAM, can't take back what was done: if a change fails
-there, the ones before it are saved, and dbdb says so.
+there, the ones before it are saved, and Skibidi Rizz DB says so.
 
 ## Settings and passwords
 
 Connections, open tabs with their filters, and unfinished queries are kept in
-`~/.config/dbdb/settings.json`. That includes a password you type into a query and
+`~/.config/skibidi-rizz-db/settings.json`. That includes a password you type into a query and
 leave open there.
-Set `DBDB_CONFIG_DIR` to keep them elsewhere, such as next to the program on a
+Set `SKIBIDI_CONFIG_DIR` to keep them elsewhere, such as next to the program on a
 USB stick.
 
 With "Remember password" ticked, the password goes into the password store of your
@@ -119,9 +137,9 @@ system: GNOME Keyring or KWallet on Linux, Keychain on a Mac, the Credential Man
 on Windows. The settings file only notes that it is there. Passwords that older
 versions wrote into the file are moved the first time you connect.
 
-If there is no such store, dbdb says so and offers to keep the password in the
+If there is no such store, Skibidi Rizz DB says so and offers to keep the password in the
 settings file, **as plain text** that only your user can read. Passwords in the store
-stay on that computer: on another one, dbdb asks for them once.
+stay on that computer: on another one, Skibidi Rizz DB asks for them once.
 
 How a connection is protected is chosen with **Encryption**, or with `?sslmode=` in a
 URL. The default, Prefer, encrypts when the server can, like `psql` does. That is no
@@ -141,7 +159,7 @@ runs through XWayland.
 
 ## License
 
-dbdb is open source under the [MIT license](LICENSE): anyone may use, change and share
+Skibidi Rizz DB is open source under the [MIT license](LICENSE): anyone may use, change and share
 it. `dist/THIRD-PARTY-LICENSES.txt` has the licenses of the libraries inside it. Keep
 both files with the program when you pass it on.
 
@@ -151,8 +169,9 @@ Install [Rust](https://rustup.rs), then on Debian or Ubuntu:
 
 ```sh
 sudo apt install build-essential pkg-config libfontconfig-dev libxkbcommon-x11-dev libxcb1-dev
-cargo build --release    # creates target/release/dbdb
+cargo build --release    # creates target/release/skibidi-rizz-db
 ```
 
 A program built this way needs a glibc at least as new as the build machine's.
+`packaging/deb.sh` makes the `.deb` from the finished program in `dist`.
 See [tests/README.md](tests/README.md) for testing against real databases.

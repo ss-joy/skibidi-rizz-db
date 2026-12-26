@@ -46,7 +46,7 @@ pub fn runtime() -> &'static tokio::runtime::Runtime {
     RUNTIME.get_or_init(|| {
         tokio::runtime::Builder::new_multi_thread()
             .worker_threads(4)
-            .thread_name("dbdb-io")
+            .thread_name("skibidi-io")
             .enable_all()
             .build()
             .expect("failed to start the I/O runtime")

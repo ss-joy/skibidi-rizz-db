@@ -1,11 +1,11 @@
-//! Puts dbdb into the applications menu of a Linux desktop. Entirely
+//! Puts Skibidi Rizz DB into the applications menu of a Linux desktop. Entirely
 //! optional: the executable works from anywhere.
 
 #[cfg(target_os = "linux")]
 mod linux {
     use std::path::PathBuf;
 
-    const ICON: &str = include_str!("../assets/dbdb.svg");
+    const ICON: &str = include_str!("../assets/skibidi-rizz-db.svg");
 
     struct Paths {
         binary: PathBuf,
@@ -19,9 +19,9 @@ mod linux {
             .filter(|dir| !dir.is_empty())
             .map_or_else(|| home.join(".local/share"), PathBuf::from);
         Ok(Paths {
-            binary: home.join(".local/bin/dbdb"),
-            entry: data.join("applications/dbdb.desktop"),
-            icon: data.join("icons/hicolor/scalable/apps/dbdb.svg"),
+            binary: home.join(".local/bin/skibidi-rizz-db"),
+            entry: data.join("applications/skibidi-rizz-db.desktop"),
+            icon: data.join("icons/hicolor/scalable/apps/skibidi-rizz-db.svg"),
         })
     }
 
@@ -57,9 +57,9 @@ mod linux {
             std::fs::write(
                 &paths.entry,
                 format!(
-                    "[Desktop Entry]\nType=Application\nName=dbdb\nGenericName=Database Client\n\
+                    "[Desktop Entry]\nType=Application\nName=Skibidi Rizz DB\nGenericName=Database Client\n\
                      Comment=Browse SQLite, PostgreSQL and MySQL databases\n\
-                     Exec={} %f\nIcon=dbdb\nTerminal=false\nStartupWMClass=dbdb\n\
+                     Exec={} %f\nIcon=skibidi-rizz-db\nTerminal=false\nStartupWMClass=skibidi-rizz-db\n\
                      Categories=Development;Database;\n\
                      MimeType=application/vnd.sqlite3;application/x-sqlite3;\n",
                     quoted(&paths.binary.to_string_lossy())
@@ -68,7 +68,7 @@ mod linux {
         };
         run().map_err(|e| format!("Could not install: {e}"))?;
         Ok(format!(
-            "dbdb is in your applications menu now (installed to {}).",
+            "Skibidi Rizz DB is in your applications menu now (installed to {}).",
             paths.binary.display()
         ))
     }
@@ -83,13 +83,13 @@ mod linux {
                 _ => {}
             }
         }
-        Ok("dbdb was removed. Your saved connections are untouched.".into())
+        Ok("Skibidi Rizz DB was removed. Your saved connections are untouched.".into())
     }
 
     #[cfg(test)]
     #[test]
     fn quotes_the_path() {
-        assert_eq!(quoted("/home/a b/dbdb"), r#""/home/a b/dbdb""#);
+        assert_eq!(quoted("/home/a b/app"), r#""/home/a b/app""#);
         assert_eq!(quoted(r#"/$a%"\"#), r#""/\\$a%%\\"\\\\""#);
     }
 }

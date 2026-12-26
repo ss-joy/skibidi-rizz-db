@@ -275,7 +275,7 @@ mod tests {
 
     impl Dir {
         fn new(name: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("dbdb-{name}-{}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("skibidi-{name}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);
             Self(dir)
         }

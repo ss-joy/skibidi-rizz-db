@@ -670,7 +670,7 @@ mod tests {
     }
 
     fn scanned(name: &str, bytes: &[u8]) -> Result<Scan> {
-        let path = std::env::temp_dir().join(format!("dbdb-csv-{name}-{}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("skibidi-csv-{name}-{}", std::process::id()));
         std::fs::write(&path, bytes).unwrap();
         let result =
             detect(&path).and_then(|format| scan(&path, format, &CancellationToken::new()));

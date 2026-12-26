@@ -647,7 +647,7 @@ async fn open_postgres(config: &ConnectionConfig) -> Result<Conn> {
         .port(config.port)
         .user(&config.user)
         .dbname(if config.database.is_empty() { "postgres" } else { &config.database })
-        .application_name("dbdb")
+        .application_name("Skibidi Rizz DB")
         .connect_timeout(CONNECT_TIMEOUT)
         .keepalives_idle(Duration::from_secs(60))
         .ssl_mode(match config.ssl {

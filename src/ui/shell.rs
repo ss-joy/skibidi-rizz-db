@@ -57,7 +57,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        window.set_window_title("dbdb");
+        window.set_window_title("Skibidi Rizz DB");
         let (connect, subscription) = Self::connect_view(window, cx);
         connect.update(cx, |connect, cx| match open {
             Some(config) => connect.connect(config, true, true, window, cx),
@@ -118,7 +118,7 @@ impl Shell {
         let subscription =
             cx.subscribe_in(&view, window, |this, _, event: &Connected, window, cx| {
                 let (db, schema) = (event.db.clone(), event.schema.clone());
-                window.set_window_title(&format!("{} – dbdb", db.config.display_name()));
+                window.set_window_title(&format!("{} – Skibidi Rizz DB", db.config.display_name()));
                 let workspace = cx.new(|cx| Workspace::new(db, schema, window, cx));
                 this._subscription =
                     cx.subscribe_in(&workspace, window, |this, _, event, window, cx| match event {
@@ -133,7 +133,7 @@ impl Shell {
 
     fn disconnect(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.save(cx);
-        window.set_window_title("dbdb");
+        window.set_window_title("Skibidi Rizz DB");
         let (view, subscription) = Self::connect_view(window, cx);
         self.screen = Screen::Connect(view);
         self._subscription = subscription;
@@ -170,7 +170,7 @@ impl Shell {
             Screen::Connect(_) => h_flex()
                 .gap_2()
                 .child(icon("database-zap").size_4().text_color(theme.primary))
-                .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child("dbdb")),
+                .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child("Skibidi Rizz DB")),
             Screen::Workspace(workspace) => {
                 let db = workspace.read(cx).db();
                 h_flex()

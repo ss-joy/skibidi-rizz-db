@@ -266,11 +266,11 @@ impl Loader<'_> {
             statement += if ix == 0 { "" } else { "," };
             statement += values;
         }
-        self.run("SAVEPOINT dbdb_import").await?;
+        self.run("SAVEPOINT skibidi_import").await?;
         if let Err(error) = self.run(&statement).await {
             return Err(self.explain(batch, error).await);
         }
-        self.run("RELEASE SAVEPOINT dbdb_import").await?;
+        self.run("RELEASE SAVEPOINT skibidi_import").await?;
         self.done.fetch_add(batch.rows.len() as u64, Ordering::Relaxed);
         *batch = Batch::default();
         Ok(())
@@ -280,7 +280,7 @@ impl Loader<'_> {
     async fn explain(&mut self, batch: &Batch, error: String) -> String {
         if self.cancel.is_cancelled()
             || !self.conn.is_usable()
-            || self.run("ROLLBACK TO SAVEPOINT dbdb_import").await.is_err()
+            || self.run("ROLLBACK TO SAVEPOINT skibidi_import").await.is_err()
         {
             // The connection is gone after this one.
             return match &batch.rows[..] {

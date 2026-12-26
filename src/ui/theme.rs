@@ -16,7 +16,7 @@ pub fn init(settings: &Settings, cx: &mut App) {
         include_bytes!("../../assets/fonts/JetBrainsMono-Medium.ttf"),
     ];
     if let Err(error) = cx.text_system().add_fonts(fonts.map(Cow::Borrowed).to_vec()) {
-        eprintln!("dbdb: could not load the bundled fonts: {error}");
+        eprintln!("skibidi-rizz-db: could not load the bundled fonts: {error}");
     }
     let set: ThemeSet = serde_json::from_str(include_str!("../../assets/themes.json"))
         .expect("the bundled themes are valid");

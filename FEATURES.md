@@ -1,4 +1,4 @@
-# dbdb 1.0: what it does
+# Skibidi Rizz DB 1.0: what it does
 
 The complete list of features for version 1.0. Nothing is added to it before the
 release: each item is checked for bugs, security gaps and rough edges.
@@ -10,7 +10,7 @@ release: each item is checked for bugs, security gaps and rough edges.
 4. Encryption: Prefer, Off, Require, Verify
 5. Passwords in the system's password store, moving old ones, plain text only on request
 6. Reopening the last database at the start; `--install`, `--uninstall`, `--help`, `--version`
-7. Settings file: location, `DBDB_CONFIG_DIR`, damaged or old files, permissions
+7. Settings file: location, `SKIBIDI_CONFIG_DIR`, damaged or old files, permissions
 
 ## B. Looking at tables
 1. Grid that fetches only the rows on screen; scrolling, row counts, very large tables

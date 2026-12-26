@@ -412,7 +412,7 @@ impl ConnectView {
             self.saved = settings.connections.clone();
         });
         if let Err(error) = result {
-            eprintln!("dbdb: {error}");
+            eprintln!("skibidi-rizz-db: {error}");
             let note = Notification::warning(error).title("The connection was not saved");
             window.push_notification(note, cx);
             return db.with_config(config);
@@ -757,7 +757,7 @@ impl ConnectView {
                             .gap_2()
                             .text_xs()
                             .text_color(muted)
-                            .child("Kept unencrypted in dbdb's settings file.")
+                            .child("Kept unencrypted in the settings file.")
                             .child(
                                 Button::new("use-store")
                                     .outline()

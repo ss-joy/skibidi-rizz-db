@@ -171,7 +171,7 @@ fn by(column: &str, op: Op, value: &str) -> Filter {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn sqlite() {
-    let Some(db) = open("DBDB_TEST_SQLITE").await else { return };
+    let Some(db) = open("SKIBIDI_TEST_SQLITE").await else { return };
     let start = Instant::now();
     let schema = db.schema().await.unwrap();
     timed("Sqlite: schema", start);
@@ -211,7 +211,7 @@ async fn sqlite() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn postgres() {
-    let Some(db) = open("DBDB_TEST_POSTGRES").await else { return };
+    let Some(db) = open("SKIBIDI_TEST_POSTGRES").await else { return };
     let start = Instant::now();
     let schema = db.schema().await.unwrap();
     timed("Postgres: schema", start);
@@ -280,8 +280,8 @@ async fn postgres() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn postgres_types() {
-    let Some(db) = open("DBDB_TEST_POSTGRES").await else { return };
-    let prefix = format!("dbdb_types_{}_", std::process::id());
+    let Some(db) = open("SKIBIDI_TEST_POSTGRES").await else { return };
+    let prefix = format!("skibidi_types_{}_", std::process::id());
     for statement in [
         "CREATE TYPE $print_state AS ENUM ('new', 'done')",
         "CREATE DOMAIN $flag AS bool",
@@ -315,8 +315,8 @@ async fn postgres_types() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn postgres_long_values() {
-    let Some(db) = open("DBDB_TEST_POSTGRES").await else { return };
-    let name = &format!("dbdb_long_{}", std::process::id());
+    let Some(db) = open("SKIBIDI_TEST_POSTGRES").await else { return };
+    let name = &format!("skibidi_long_{}", std::process::id());
     let never = CancellationToken::new();
     sql_run(&db, &format!("CREATE TABLE {name} (id int PRIMARY KEY, b bytea, t text)")).await;
     // All rows together are larger than one answer may be.
@@ -361,7 +361,7 @@ async fn internal_tables(db: &Database, schema: &Schema) {
 
 /// Finds the ways between tables, in both directions.
 async fn linking(db: &Database) {
-    let id = format!("dbdb_link_{}", std::process::id());
+    let id = format!("skibidi_link_{}", std::process::id());
     let [place, person, trip] = ["place", "person", "trip"].map(|n| format!("{id}_{n}"));
     for sql in [
         format!("CREATE TABLE {place} (country varchar(2), code int, PRIMARY KEY (country, code))"),
@@ -409,7 +409,7 @@ async fn linking(db: &Database) {
 
 /// Names that differ in nothing but case are different tables on most servers.
 async fn linking_mysql(db: &Database) {
-    let id = format!("dbdb_case_{}", std::process::id());
+    let id = format!("skibidi_case_{}", std::process::id());
     let creates = [
         format!("CREATE TABLE {id}_T (id int PRIMARY KEY)"),
         format!("CREATE TABLE {id}_t (id int PRIMARY KEY)"),
@@ -428,7 +428,7 @@ async fn linking_mysql(db: &Database) {
 
 /// Deletes tables that refer to each other. Leaves nothing behind.
 async fn dropping(db: &Database) {
-    let id = format!("dbdb_{}", std::process::id());
+    let id = format!("skibidi_{}", std::process::id());
     let [parent, child, view, other] = ["p", "c`\"'", "v", "o"].map(|n| format!("{id}_{n}"));
     let quote = |name: &str| ident(db.engine(), name);
     let refers = format!("p int, FOREIGN KEY (p) REFERENCES {}(id)", quote(&parent));
@@ -472,7 +472,7 @@ async fn dropping(db: &Database) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn sqlite_drops_tables() {
-    let path = std::env::temp_dir().join(format!("dbdb-test-{}.db", std::process::id()));
+    let path = std::env::temp_dir().join(format!("skibidi-test-{}.db", std::process::id()));
     std::fs::write(&path, "").unwrap();
     let config = ConnectionConfig::parse(path.to_str().unwrap()).unwrap().normalized();
     let db = Database::connect(config).await.unwrap();
@@ -501,7 +501,7 @@ async fn sqlite_drops_tables() {
 
 /// PostgreSQL has more kinds of tables, and locks them.
 async fn dropping_postgres(db: &Database) {
-    let id = format!("dbdb_kinds_{}", std::process::id());
+    let id = format!("skibidi_kinds_{}", std::process::id());
     let sql = format!(
         "CREATE TABLE {id}_t(id int) PARTITION BY LIST (id); \
          CREATE TABLE {id}_part PARTITION OF {id}_t FOR VALUES IN (1); \
@@ -530,7 +530,7 @@ async fn dropping_postgres(db: &Database) {
 
 /// Creates and deletes a database with an awkward name.
 async fn managing(db: &Database) {
-    let name = format!("dbdb test `\"'{}", std::process::id());
+    let name = format!("skibidi test `\"'{}", std::process::id());
     let names = async || db.schema().await.unwrap().databases;
     db.create_database(&name).await.unwrap();
     assert!(names().await.contains(&name));
@@ -562,7 +562,7 @@ async fn managing(db: &Database) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn mysql() {
-    let Some(db) = open("DBDB_TEST_MYSQL").await else { return };
+    let Some(db) = open("SKIBIDI_TEST_MYSQL").await else { return };
     let start = Instant::now();
     let schema = db.schema().await.unwrap();
     timed("Mysql: schema", start);
@@ -660,7 +660,7 @@ async fn update(
 /// column, new value, and what comes back.
 async fn editing(db: &Database, types: &str, first: &str, values: &[(&str, &str, &str)]) {
     let engine = db.engine();
-    let id = format!("dbdb_edit_{}", std::process::id());
+    let id = format!("skibidi_edit_{}", std::process::id());
     let [keyed, plain, pair] = ["k", "p", "c"].map(|suffix| format!("{id}_{suffix}"));
     sql_run(db, &format!("CREATE TABLE {keyed} (id integer PRIMARY KEY, {types})")).await;
     sql_run(db, &format!("INSERT INTO {keyed} VALUES (1, {first}), (2, {first})")).await;
@@ -765,7 +765,7 @@ async fn editing(db: &Database, types: &str, first: &str, values: &[(&str, &str,
 
 #[tokio::test(flavor = "multi_thread")]
 async fn sqlite_runs_whole_statements() {
-    let path = std::env::temp_dir().join(format!("dbdb-nul-{}.db", std::process::id()));
+    let path = std::env::temp_dir().join(format!("skibidi-nul-{}.db", std::process::id()));
     std::fs::write(&path, "").unwrap();
     let db = Database::connect(ConnectionConfig::sqlite(path.to_string_lossy())).await.unwrap();
     sql_run(&db, "CREATE TABLE t (id)").await;
@@ -790,7 +790,7 @@ async fn sqlite_runs_whole_statements() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn sqlite_edits_rows() {
-    let path = std::env::temp_dir().join(format!("dbdb-edit-{}.db", std::process::id()));
+    let path = std::env::temp_dir().join(format!("skibidi-edit-{}.db", std::process::id()));
     rusqlite::Connection::open(&path).unwrap().execute_batch("CREATE TABLE t(x)").unwrap();
     let config = ConnectionConfig::parse(path.to_str().unwrap()).unwrap().normalized();
     let db = Database::connect(config).await.unwrap();
@@ -884,12 +884,12 @@ async fn sqlite_edits_rows() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn postgres_ignores_functions_of_others() {
-    let Some(db) = open("DBDB_TEST_POSTGRES").await else { return };
+    let Some(db) = open("SKIBIDI_TEST_POSTGRES").await else { return };
     // Results with other columns don't get mixed up with the first one.
     let (two, never) = ("SELECT 1, 2; SELECT 3 AS n FROM generate_series(1, 9)", CancellationToken::new());
     let (_, rows) = db.fetch(two, RunOptions::untyped(), &never).await.unwrap();
     assert_eq!((rows.len(), rows.get(0, 1), rows.get(1, 0)), (1, Some("2"), None));
-    let name = "dbdb_test_borrowed";
+    let name = "skibidi_test_borrowed";
     sql_run(&db, &format!("DROP DATABASE IF EXISTS {name}")).await;
     sql_run(&db, &format!("CREATE DATABASE {name}")).await;
     sql_run(&db, &format!("ALTER DATABASE {name} SET search_path = public, pg_catalog")).await;
@@ -941,8 +941,8 @@ async fn postgres_ignores_functions_of_others() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn postgres_edits_rows() {
-    let Some(db) = open("DBDB_TEST_POSTGRES").await else { return };
-    let kind = format!("dbdb_mood_{}", std::process::id());
+    let Some(db) = open("SKIBIDI_TEST_POSTGRES").await else { return };
+    let kind = format!("skibidi_mood_{}", std::process::id());
     sql_run(&db, &format!("CREATE TYPE {kind} AS ENUM ('sad', 'it''s ok')")).await;
     let types = format!(
         "i bigint, n numeric(10,2), f double precision, r real, t text, c char(5), o boolean, \
@@ -985,7 +985,7 @@ async fn postgres_edits_rows() {
     let undo = RowUpdate { rowid: None, delete: false, changes: [(1, old.original[1].clone())].into(), original: after };
     assert_eq!(update(&db, &log, &[undo]).await.unwrap()[0], Some(old.original));
     // A key that is not exact.
-    let name = format!("dbdb_near_{}", std::process::id());
+    let name = format!("skibidi_near_{}", std::process::id());
     sql_run(&db, &format!("CREATE TABLE {name} (k real PRIMARY KEY, n integer)")).await;
     sql_run(&db, &format!("INSERT INTO {name} VALUES (0.1, 1), (0.2, 2)")).await;
     let near = table(&db.schema().await.unwrap(), &name);
@@ -1016,7 +1016,7 @@ async fn postgres_edits_rows() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn mysql_edits_rows() {
-    let Some(db) = open("DBDB_TEST_MYSQL").await else { return };
+    let Some(db) = open("SKIBIDI_TEST_MYSQL").await else { return };
     let types = "i bigint unsigned, n decimal(10,2), f double, r float, t text, c char(5), \
                  o tinyint(1), b blob, vb varbinary(9), j json, bi bit(9), dt datetime(3), d date, tm time, \
                  y year, e enum('sad','it''s ok'), s set('a','b'), z int zerofill, l varchar(9) charset latin1";
@@ -1054,7 +1054,7 @@ async fn mysql_edits_rows() {
     let edit = edited(&db, &customers, 0, &[("name", None)]).await;
     update(&db, &customers, &[edit]).await.unwrap_err();
     // Someone else changed a number that is not exact, or only spaces.
-    let name = format!("dbdb_near_{}", std::process::id());
+    let name = format!("skibidi_near_{}", std::process::id());
     let types = "k float PRIMARY KEY, f float, d double, z int(5) zerofill, t varchar(9)";
     sql_run(&db, &format!("CREATE TABLE {name} ({types})")).await;
     sql_run(&db, &format!("INSERT INTO {name} VALUES (0.1, 1234567.891, 0.1, 7, 'a'), (3e-20, 0, 1e300, 0, 'b')")).await;
@@ -1088,7 +1088,7 @@ async fn doomed(db: &Database, table: &Arc<Table>, row: usize) -> RowUpdate {
 async fn adding_and_deleting(db: &Database, auto: &str) {
     let engine = db.engine();
     let never = CancellationToken::new();
-    let id = format!("dbdb_rows_{}", std::process::id());
+    let id = format!("skibidi_rows_{}", std::process::id());
     let [main, child, plain, text] = ["m", "c", "p", "t"].map(|suffix| format!("{id}_{suffix}"));
     let computed = "twice integer GENERATED ALWAYS AS (n * 2) STORED";
     let engine_clause = if engine == Engine::Mysql { " ENGINE=InnoDB" } else { "" };
@@ -1236,7 +1236,7 @@ async fn adding_and_deleting(db: &Database, auto: &str) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn sqlite_adds_and_deletes_rows() {
-    let path = std::env::temp_dir().join(format!("dbdb-rows-{}.db", std::process::id()));
+    let path = std::env::temp_dir().join(format!("skibidi-rows-{}.db", std::process::id()));
     rusqlite::Connection::open(&path).unwrap().execute_batch("CREATE TABLE t(x)").unwrap();
     let config = ConnectionConfig::parse(path.to_str().unwrap()).unwrap().normalized();
     let db = Database::connect(config).await.unwrap();
@@ -1285,10 +1285,10 @@ async fn sqlite_adds_and_deletes_rows() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn postgres_adds_and_deletes_rows() {
-    let Some(db) = open("DBDB_TEST_POSTGRES").await else { return };
+    let Some(db) = open("SKIBIDI_TEST_POSTGRES").await else { return };
     adding_and_deleting(&db, "id integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY").await;
     // The other way to number rows, and a key that is random.
-    let name = format!("dbdb_uuid_{}", std::process::id());
+    let name = format!("skibidi_uuid_{}", std::process::id());
     let types = "id uuid PRIMARY KEY DEFAULT gen_random_uuid(), n serial, s text DEFAULT 'new'";
     sql_run(&db, &format!("CREATE TABLE {name} ({types})")).await;
     let t = table(&db.schema().await.unwrap(), &name);
@@ -1341,7 +1341,7 @@ async fn unreliable(db: &Database) -> Arc<Database> {
 
 /// Nobody may believe that nothing was saved when it was.
 async fn losing_the_answer(db: &Database) {
-    let name = format!("dbdb_lost_{}", std::process::id());
+    let name = format!("skibidi_lost_{}", std::process::id());
     sql_run(db, &format!("CREATE TABLE {name} (id integer PRIMARY KEY)")).await;
     let t = table(&db.schema().await.unwrap(), &name);
     let lossy = unreliable(db).await;
@@ -1357,22 +1357,22 @@ async fn losing_the_answer(db: &Database) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn postgres_loses_the_answer() {
-    let Some(db) = open("DBDB_TEST_POSTGRES").await else { return };
+    let Some(db) = open("SKIBIDI_TEST_POSTGRES").await else { return };
     losing_the_answer(&db).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn mysql_loses_the_answer() {
-    let Some(db) = open("DBDB_TEST_MYSQL").await else { return };
+    let Some(db) = open("SKIBIDI_TEST_MYSQL").await else { return };
     losing_the_answer(&db).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn mysql_adds_and_deletes_rows() {
-    let Some(db) = open("DBDB_TEST_MYSQL").await else { return };
+    let Some(db) = open("SKIBIDI_TEST_MYSQL").await else { return };
     adding_and_deleting(&db, "id integer PRIMARY KEY AUTO_INCREMENT").await;
     // MyISAM can't take anything back, so it has to be known what was saved.
-    let name = format!("dbdb_isam_{}", std::process::id());
+    let name = format!("skibidi_isam_{}", std::process::id());
     let types = "id int AUTO_INCREMENT PRIMARY KEY, u int UNIQUE";
     sql_run(&db, &format!("CREATE TABLE {name} ({types}) ENGINE=MyISAM")).await;
     sql_run(&db, &format!("INSERT INTO {name} VALUES (1, 1), (2, 2), (3, 3), (4, 4)")).await;
@@ -1440,7 +1440,7 @@ async fn all_rows(db: &Database, table: &Arc<Table>) -> Vec<Vec<Option<String>>>
 }
 
 async fn importing(db: &Database, auto: &str) {
-    let name = &format!("dbdb_csv_{}", std::process::id());
+    let name = &format!("skibidi_csv_{}", std::process::id());
     let text = "id;Full Name;price;ok;day;at;note\n\
         1;\"Müller; \"\"Bob\"\"\";12.50;true;2024-02-29;2024-02-29 12:30:00;\n\
         2;it's \\ 😀;-3;false;;;\"\"\n\
@@ -1535,10 +1535,10 @@ async fn importing(db: &Database, auto: &str) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn sqlite_imports() {
-    if std::env::var("DBDB_TEST_SQLITE").is_err() {
+    if std::env::var("SKIBIDI_TEST_SQLITE").is_err() {
         return;
     }
-    let path = std::env::temp_dir().join(format!("dbdb-import-{}.db", std::process::id()));
+    let path = std::env::temp_dir().join(format!("skibidi-import-{}.db", std::process::id()));
     std::fs::write(&path, "").unwrap();
     let config = ConnectionConfig::sqlite(path.to_string_lossy());
     importing(&Database::connect(config).await.unwrap(), "id integer PRIMARY KEY").await;
@@ -1547,10 +1547,10 @@ async fn sqlite_imports() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn postgres_imports() {
-    let Some(db) = open("DBDB_TEST_POSTGRES").await else { return };
+    let Some(db) = open("SKIBIDI_TEST_POSTGRES").await else { return };
     importing(&db, "id serial PRIMARY KEY").await;
     // Numbers that only the server gives out otherwise.
-    let name = &format!("dbdb_csv_identity_{}", std::process::id());
+    let name = &format!("skibidi_csv_identity_{}", std::process::id());
     let columns = "id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY, n int";
     sql_run(&db, &format!("CREATE TABLE {name} ({columns})")).await;
     let numbered = table(&db.schema().await.unwrap(), name);
@@ -1562,9 +1562,9 @@ async fn postgres_imports() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn mysql_imports() {
-    let Some(db) = open("DBDB_TEST_MYSQL").await else { return };
+    let Some(db) = open("SKIBIDI_TEST_MYSQL").await else { return };
     importing(&db, "id integer PRIMARY KEY AUTO_INCREMENT").await;
-    let name = &format!("dbdb_csv_zero_{}", std::process::id());
+    let name = &format!("skibidi_csv_zero_{}", std::process::id());
     sql_run(&db, &format!("CREATE TABLE {name} (id int PRIMARY KEY AUTO_INCREMENT, n int)")).await;
     let numbered = table(&db.schema().await.unwrap(), name);
     assert_eq!(import(&db, name, "id,n\n0,1\n,2\n7,3\n,4\n", Some(&numbered)).await, Ok(4));
@@ -1612,8 +1612,8 @@ async fn redesign(
 
 async fn designing(db: &Database) {
     let engine = db.engine();
-    let name = &format!("dbdb_design_{}", std::process::id());
-    let other = &format!("dbdb_\"other`'_{}", std::process::id());
+    let name = &format!("skibidi_design_{}", std::process::id());
+    let other = &format!("skibidi_\"other`'_{}", std::process::id());
     let schema = (engine == Engine::Postgres).then_some("public");
     let never = CancellationToken::new();
     let new = design::Design::new(db);
@@ -1673,7 +1673,7 @@ async fn designing(db: &Database) {
         d[2].required = true;
     });
     let error = failed.await.unwrap_err();
-    assert!(!error.contains("dbdb_new"), "{error}");
+    assert!(!error.contains("skibidi_new"), "{error}");
     if engine != Engine::Sqlite {
         // SQLite does not care about the length.
         assert!(redesign(db, name, name, |d| d[1].type_name = "varchar(2)".into()).await.is_err());
@@ -1698,10 +1698,10 @@ async fn designing(db: &Database) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn postgres_designs() {
-    let Some(db) = open("DBDB_TEST_POSTGRES").await else { return };
+    let Some(db) = open("SKIBIDI_TEST_POSTGRES").await else { return };
     designing(&db).await;
     // Numbers, computed columns, enums, and a view that is in the way.
-    let name = &format!("dbdb_special_{}", std::process::id());
+    let name = &format!("skibidi_special_{}", std::process::id());
     sql_run(&db, &format!("CREATE TYPE {name}_mood AS ENUM ('good', 'bad')")).await;
     sql_run(&db, &format!(
         "CREATE TABLE {name} (id serial PRIMARY KEY, n int DEFAULT 2, twice int GENERATED ALWAYS AS (n * 2) STORED, \
@@ -1741,10 +1741,10 @@ async fn postgres_designs() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn mysql_designs() {
-    let Some(db) = open("DBDB_TEST_MYSQL").await else { return };
+    let Some(db) = open("SKIBIDI_TEST_MYSQL").await else { return };
     designing(&db).await;
     // Nothing else about a column may get lost.
-    let name = &format!("dbdb_special_{}", std::process::id());
+    let name = &format!("skibidi_special_{}", std::process::id());
     sql_run(&db, &format!(
         "CREATE TABLE {name} (id int unsigned AUTO_INCREMENT PRIMARY KEY COMMENT 'it''s, (the) key', \
          s varchar(20) CHARACTER SET latin1 COLLATE latin1_bin NOT NULL DEFAULT 'a\\\\b' COMMENT 'DEFAULT 5', \
@@ -1787,7 +1787,7 @@ async fn mysql_designs() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn sqlite_with_a_broken_view() {
-    let path = std::env::temp_dir().join(format!("dbdb-view-{}.db", std::process::id()));
+    let path = std::env::temp_dir().join(format!("skibidi-view-{}.db", std::process::id()));
     std::fs::write(&path, "").unwrap();
     let db = Database::connect(ConnectionConfig::sqlite(path.to_string_lossy())).await.unwrap();
     for statement in [
@@ -1809,10 +1809,10 @@ async fn sqlite_with_a_broken_view() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn sqlite_designs() {
-    if std::env::var("DBDB_TEST_SQLITE").is_err() {
+    if std::env::var("SKIBIDI_TEST_SQLITE").is_err() {
         return;
     }
-    let path = std::env::temp_dir().join(format!("dbdb-design-{}.db", std::process::id()));
+    let path = std::env::temp_dir().join(format!("skibidi-design-{}.db", std::process::id()));
     std::fs::write(&path, "").unwrap();
     let db = &Database::connect(ConnectionConfig::sqlite(path.to_string_lossy())).await.unwrap();
     designing(db).await;
@@ -1884,7 +1884,7 @@ async fn sqlite_designs() {
     assert_eq!(one("SELECT count(*) FROM codes").await, "2");
     redesign(db, "codes", "Codes", |d| d[0].type_name = "BLOB".into()).await.unwrap();
     assert_eq!(one("SELECT count(*) FROM pragma_integrity_check WHERE integrity_check = 'ok'").await, "1");
-    assert_eq!(one("SELECT count(*) FROM sqlite_schema WHERE name LIKE 'dbdb%'").await, "0");
+    assert_eq!(one("SELECT count(*) FROM sqlite_schema WHERE name LIKE 'skibidi%'").await, "0");
     std::fs::remove_file(path).unwrap();
 }
 
@@ -1972,13 +1972,13 @@ async fn proxy(config: &ConnectionConfig, frozen: Arc<std::sync::atomic::AtomicB
 async fn sessions(db: &Database, id: &str, kill: &str, slow: &str) {
     let mut tab = Tab::new(&db.config);
     let mut other = Tab::new(&db.config);
-    let count = "SELECT count(*) FROM dbdb_tab";
-    tab.run("DROP TABLE IF EXISTS dbdb_tab").await.unwrap();
-    tab.run("CREATE TABLE dbdb_tab (id int PRIMARY KEY, v int)").await.unwrap();
+    let count = "SELECT count(*) FROM skibidi_tab";
+    tab.run("DROP TABLE IF EXISTS skibidi_tab").await.unwrap();
+    tab.run("CREATE TABLE skibidi_tab (id int PRIMARY KEY, v int)").await.unwrap();
 
     // One transaction over several runs.
     tab.run("BEGIN").await.unwrap();
-    tab.run("INSERT INTO dbdb_tab VALUES (1, 0)").await.unwrap();
+    tab.run("INSERT INTO skibidi_tab VALUES (1, 0)").await.unwrap();
     assert!(tab.session.in_transaction());
     assert_eq!(other.value(count).await, "0");
     tab.run("COMMIT").await.unwrap();
@@ -1992,14 +1992,14 @@ async fn sessions(db: &Database, id: &str, kill: &str, slow: &str) {
         tokio::time::sleep(Duration::from_millis(300)).await;
     };
     tab.run("BEGIN").await.unwrap();
-    tab.run("INSERT INTO dbdb_tab VALUES (2, 0)").await.unwrap();
+    tab.run("INSERT INTO skibidi_tab VALUES (2, 0)").await.unwrap();
     kill_tab(&mut tab, &mut other).await;
-    tab.fails("INSERT INTO dbdb_tab VALUES (3, 0)", "the open transaction was rolled back").await;
+    tab.fails("INSERT INTO skibidi_tab VALUES (3, 0)", "the open transaction was rolled back").await;
     assert!(!tab.session.in_transaction());
     assert_eq!(tab.value(count).await, "1");
 
     // Settings are not lost silently either.
-    tab.run("CREATE TEMPORARY TABLE dbdb_temporary (a int)").await.unwrap();
+    tab.run("CREATE TEMPORARY TABLE skibidi_temporary (a int)").await.unwrap();
     kill_tab(&mut tab, &mut other).await;
     tab.fails(count, "settings and temporary tables").await;
     assert_eq!(tab.value(count).await, "1");
@@ -2014,82 +2014,82 @@ async fn sessions(db: &Database, id: &str, kill: &str, slow: &str) {
     assert_eq!(far.value(count).await, "1");
     frozen.store(true, std::sync::atomic::Ordering::Relaxed);
     let start = Instant::now();
-    let error = far.run_with("UPDATE dbdb_tab SET v = 0", usize::MAX, 200).await.unwrap_err();
+    let error = far.run_with("UPDATE skibidi_tab SET v = 0", usize::MAX, 200).await.unwrap_err();
     assert!(error.contains("did not react") && error.contains("not known"), "{error}");
     assert!(start.elapsed() < Duration::from_secs(8));
     frozen.store(false, std::sync::atomic::Ordering::Relaxed);
     assert_eq!(far.value(count).await, "1");
-    tab.run("DROP TABLE dbdb_tab").await.unwrap();
+    tab.run("DROP TABLE skibidi_tab").await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn postgres_sessions() {
-    let Some(db) = open("DBDB_TEST_POSTGRES").await else { return };
+    let Some(db) = open("SKIBIDI_TEST_POSTGRES").await else { return };
     sessions(&db, "SELECT pg_backend_pid()", "SELECT pg_terminate_backend", "SELECT pg_sleep(30)").await;
 
     let mut tab = Tab::new(&db.config);
-    tab.run("DROP TABLE IF EXISTS dbdb_tab2").await.unwrap();
-    tab.run("CREATE TABLE dbdb_tab2 (id int PRIMARY KEY, v text)").await.unwrap();
-    let insert = "INSERT INTO dbdb_tab2 SELECT n, repeat('x', 200) FROM generate_series(1, 100000) n RETURNING *";
+    tab.run("DROP TABLE IF EXISTS skibidi_tab2").await.unwrap();
+    tab.run("CREATE TABLE skibidi_tab2 (id int PRIMARY KEY, v text)").await.unwrap();
+    let insert = "INSERT INTO skibidi_tab2 SELECT n, repeat('x', 200) FROM generate_series(1, 100000) n RETURNING *";
     // Too many rows to show, but all of them are there.
     let done = tab.run_with(insert, 10, 60_000).await.unwrap();
     assert_eq!((done.truncated, tab.rows.len()), (true, 10));
-    assert_eq!(tab.value("SELECT count(*) FROM dbdb_tab2").await, "100000");
+    assert_eq!(tab.value("SELECT count(*) FROM skibidi_tab2").await, "100000");
 
     // A failed transaction can't be committed.
     tab.run("BEGIN").await.unwrap();
-    tab.run("DELETE FROM dbdb_tab2").await.unwrap();
+    tab.run("DELETE FROM skibidi_tab2").await.unwrap();
     tab.fails("SELECT 1 / 0", "division by zero").await;
     assert!(tab.session.in_transaction());
     tab.fails("COMMIT", "nothing could be committed").await;
     assert!(!tab.session.in_transaction());
     // Neither can one that fails while it is committed.
-    tab.run("ALTER TABLE dbdb_tab2 ADD u int UNIQUE DEFERRABLE INITIALLY DEFERRED").await.unwrap();
+    tab.run("ALTER TABLE skibidi_tab2 ADD u int UNIQUE DEFERRABLE INITIALLY DEFERRED").await.unwrap();
     tab.run("BEGIN").await.unwrap();
-    tab.run("UPDATE dbdb_tab2 SET u = 1").await.unwrap();
+    tab.run("UPDATE skibidi_tab2 SET u = 1").await.unwrap();
     tab.fails("COMMIT", "is closed").await;
     assert!(!tab.session.in_transaction());
 
-    for copy in ["COPY dbdb_tab2 FROM STDIN", "COPY dbdb_tab2 TO STDOUT"] {
+    for copy in ["COPY skibidi_tab2 FROM STDIN", "COPY skibidi_tab2 TO STDOUT"] {
         tab.fails(copy, "Import CSV").await;
         assert_eq!(tab.value("SELECT 1").await, "1");
     }
-    tab.run("DROP TABLE dbdb_tab2").await.unwrap();
+    tab.run("DROP TABLE skibidi_tab2").await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn mysql_sessions() {
-    let Some(db) = open("DBDB_TEST_MYSQL").await else { return };
+    let Some(db) = open("SKIBIDI_TEST_MYSQL").await else { return };
     sessions(&db, "SELECT connection_id()", "KILL", "SELECT count(*), sleep(30)").await;
 
     let mut tab = Tab::new(&db.config);
     for statement in [
-        "DROP TABLE IF EXISTS dbdb_tab2",
-        "CREATE TABLE dbdb_tab2 (id int PRIMARY KEY, v int)",
-        "INSERT INTO dbdb_tab2 VALUES (1, 0), (2, 0)",
-        "DROP PROCEDURE IF EXISTS dbdb_fails",
-        "CREATE PROCEDURE dbdb_fails() BEGIN SELECT 1; SELECT 2; INSERT INTO dbdb_tab2 VALUES (1, 1); END",
-        "DROP PROCEDURE IF EXISTS dbdb_long",
-        "CREATE PROCEDURE dbdb_long() BEGIN SELECT a.column_name FROM information_schema.columns a, \
-         information_schema.columns b LIMIT 200000; UPDATE dbdb_tab2 SET v = 7; SELECT 3; END",
+        "DROP TABLE IF EXISTS skibidi_tab2",
+        "CREATE TABLE skibidi_tab2 (id int PRIMARY KEY, v int)",
+        "INSERT INTO skibidi_tab2 VALUES (1, 0), (2, 0)",
+        "DROP PROCEDURE IF EXISTS skibidi_fails",
+        "CREATE PROCEDURE skibidi_fails() BEGIN SELECT 1; SELECT 2; INSERT INTO skibidi_tab2 VALUES (1, 1); END",
+        "DROP PROCEDURE IF EXISTS skibidi_long",
+        "CREATE PROCEDURE skibidi_long() BEGIN SELECT a.column_name FROM information_schema.columns a, \
+         information_schema.columns b LIMIT 200000; UPDATE skibidi_tab2 SET v = 7; SELECT 3; END",
     ] {
         tab.run(statement).await.unwrap();
     }
     // What a procedure does after its first result counts as well.
-    tab.fails("CALL dbdb_fails()", "Duplicate entry").await;
-    let done = tab.run_with("CALL dbdb_long()", 10, 60_000).await.unwrap();
+    tab.fails("CALL skibidi_fails()", "Duplicate entry").await;
+    let done = tab.run_with("CALL skibidi_long()", 10, 60_000).await.unwrap();
     assert_eq!((done.truncated, done.more_results, tab.rows.len()), (true, true, 10));
-    assert_eq!(tab.value("SELECT v FROM dbdb_tab2").await, "7");
+    assert_eq!(tab.value("SELECT v FROM skibidi_tab2").await, "7");
 
     // Creating a table ends the transaction.
     tab.run("BEGIN").await.unwrap();
-    tab.run("SELECT * FROM dbdb_tab2").await.unwrap();
+    tab.run("SELECT * FROM skibidi_tab2").await.unwrap();
     assert!(tab.session.in_transaction());
     tab.fails("SELECT nothing", "Unknown column").await;
     assert!(tab.session.in_transaction());
-    tab.run("CREATE TABLE IF NOT EXISTS dbdb_tab2 (id int)").await.unwrap();
+    tab.run("CREATE TABLE IF NOT EXISTS skibidi_tab2 (id int)").await.unwrap();
     assert!(!tab.session.in_transaction());
-    for drop in ["PROCEDURE dbdb_fails", "PROCEDURE dbdb_long", "TABLE dbdb_tab2"] {
+    for drop in ["PROCEDURE skibidi_fails", "PROCEDURE skibidi_long", "TABLE skibidi_tab2"] {
         tab.run(&format!("DROP {drop}")).await.unwrap();
     }
 }
@@ -2167,7 +2167,7 @@ async fn check_pages(db: &Database, table: &Arc<Table>, filters: &[Filter]) -> V
 /// Whatever the key, the order and the way to a page, no row may be left out
 /// or shown twice.
 async fn right_rows(db: &Database, types: &[(&str, &str)]) {
-    let id = format!("dbdb_rows_{}", std::process::id());
+    let id = format!("skibidi_rows_{}", std::process::id());
     let engine = db.engine();
     let series = "WITH RECURSIVE s(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM s WHERE i < 730)";
     let text = match engine {
@@ -2230,7 +2230,7 @@ async fn right_rows(db: &Database, types: &[(&str, &str)]) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn sqlite_shows_the_right_rows() {
-    let path = std::env::temp_dir().join(format!("dbdb_pages_{}.db", std::process::id()));
+    let path = std::env::temp_dir().join(format!("skibidi_pages_{}.db", std::process::id()));
     std::fs::write(&path, "").unwrap();
     let db = Database::connect(ConnectionConfig::sqlite(path.to_str().unwrap())).await.unwrap();
     right_rows(&db, &[
@@ -2249,7 +2249,7 @@ async fn sqlite_shows_the_right_rows() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn postgres_shows_the_right_rows() {
-    let Some(db) = open("DBDB_TEST_POSTGRES").await else { return };
+    let Some(db) = open("SKIBIDI_TEST_POSTGRES").await else { return };
     // Not a number, whatever the name may suggest.
     let kind = format!("printer_{}", std::process::id());
     let labels: Vec<_> = (1..=730).map(|i| format!("'v{}'", i * 7919 % 730)).collect();
@@ -2273,7 +2273,7 @@ async fn postgres_shows_the_right_rows() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn mysql_shows_the_right_rows() {
-    let Some(db) = open("DBDB_TEST_MYSQL").await else { return };
+    let Some(db) = open("SKIBIDI_TEST_MYSQL").await else { return };
     let labels: Vec<_> = (1..=730).map(|i| format!("'v{}'", i * 7919 % 730)).collect();
     let choice = format!("enum({}) PRIMARY KEY", labels.join(", "));
     right_rows(&db, &[
@@ -2294,7 +2294,7 @@ async fn mysql_shows_the_right_rows() {
 /// Filtering by the value of a cell has to find that cell, and leaving it out
 /// has to show all others.
 async fn filtering_by_cells(db: &Database, columns: &str, rows: &[&str]) {
-    let name = format!("dbdb_cells_{}", std::process::id());
+    let name = format!("skibidi_cells_{}", std::process::id());
     db.execute(&format!("CREATE TABLE {name} (id int PRIMARY KEY, {columns})")).await.unwrap();
     for (ix, row) in rows.iter().enumerate() {
         db.execute(&format!("INSERT INTO {name} VALUES ({ix}, {row})")).await.unwrap_or_else(|e| panic!("{row}: {e}"));
@@ -2328,7 +2328,7 @@ async fn filtering_by_cells(db: &Database, columns: &str, rows: &[&str]) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn sqlite_filters_by_cells() {
-    let path = std::env::temp_dir().join(format!("dbdb_cells_{}.db", std::process::id()));
+    let path = std::env::temp_dir().join(format!("skibidi_cells_{}.db", std::process::id()));
     std::fs::write(&path, "").unwrap();
     let db = Database::connect(ConnectionConfig::sqlite(path.to_str().unwrap())).await.unwrap();
     let values = [
@@ -2350,7 +2350,7 @@ async fn sqlite_filters_by_cells() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn postgres_filters_by_cells() {
-    let Some(db) = open("DBDB_TEST_POSTGRES").await else { return };
+    let Some(db) = open("SKIBIDI_TEST_POSTGRES").await else { return };
     let columns = "a real, b float8, c numeric, d text, e char(5), f bytea, g json, h jsonb, i date, j timestamptz, \
                    k interval, l bool, m point, n xml, o text[], p int4range, q inet, r bit(3), s money, t box, \
                    u uuid, v json[], w time, x name, y tsvector, z polygon";
@@ -2372,7 +2372,7 @@ async fn postgres_filters_by_cells() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn mysql_filters_by_cells() {
-    let Some(db) = open("DBDB_TEST_MYSQL").await else { return };
+    let Some(db) = open("SKIBIDI_TEST_MYSQL").await else { return };
     let columns = "a float, b double, c decimal(30,10), d text, e char(5), f varbinary(9), g json, h bit(9), i date, \
                    j timestamp null, k time, l tinyint(1), m geometry, n enum('a', 'B', ''), o set('x', 'y'), p blob, \
                    q year, r binary(3), s varchar(9) CHARACTER SET latin1, t bigint unsigned";
@@ -2391,24 +2391,24 @@ async fn mysql_filters_by_cells() {
     let mut conn = Conn::open(&db.config).await.unwrap();
     let never = CancellationToken::new();
     for sql in [
-        "DROP TABLE IF EXISTS dbdb_zero",
+        "DROP TABLE IF EXISTS skibidi_zero",
         "SET SESSION sql_mode = ''",
-        "CREATE TABLE dbdb_zero (d date, t datetime)",
-        "INSERT INTO dbdb_zero VALUES ('0000-00-00', '0000-00-00'), ('2020-00-00', '2020-01-02')",
+        "CREATE TABLE skibidi_zero (d date, t datetime)",
+        "INSERT INTO skibidi_zero VALUES ('0000-00-00', '0000-00-00'), ('2020-00-00', '2020-01-02')",
     ] {
         conn.run(sql, &RunOptions::untyped(), &never, &mut |_| {}).await.unwrap();
     }
-    let zero = table(&db.schema().await.unwrap(), "dbdb_zero");
+    let zero = table(&db.schema().await.unwrap(), "skibidi_zero");
     assert_eq!(matching(&db, &zero, by("d", Op::Equals, "0000-00-00")).await, 1);
     assert_eq!(matching(&db, &zero, by("d", Op::Equals, "2020-00-00")).await, 1);
     assert_eq!(matching(&db, &zero, by("t", Op::NotEquals, "0000-00-00 00:00:00")).await, 1);
-    db.execute("DROP TABLE dbdb_zero").await.unwrap();
+    db.execute("DROP TABLE skibidi_zero").await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn postgres_shows_the_real_keys() {
-    let Some(db) = open("DBDB_TEST_POSTGRES").await else { return };
-    let name = format!("dbdb_keys_{}", std::process::id());
+    let Some(db) = open("SKIBIDI_TEST_POSTGRES").await else { return };
+    let name = format!("skibidi_keys_{}", std::process::id());
     let sql = format!("CREATE TABLE {name} (a int, b int, c int, PRIMARY KEY (c, a) INCLUDE (b))");
     db.execute(&sql).await.unwrap();
     db.execute(&format!("CREATE UNIQUE INDEX ON {name} (b, lower(c::text)) WHERE a > 5")).await.unwrap();
@@ -2423,15 +2423,15 @@ async fn postgres_shows_the_real_keys() {
 /// As many columns as there can be, next to the row number of SQLite, and none at all.
 #[tokio::test(flavor = "multi_thread")]
 async fn very_wide_and_empty_tables() {
-    let path = std::env::temp_dir().join(format!("dbdb_wide_{}.db", std::process::id()));
+    let path = std::env::temp_dir().join(format!("skibidi_wide_{}.db", std::process::id()));
     std::fs::write(&path, "").unwrap();
     let sqlite = ConnectionConfig::sqlite(path.to_str().unwrap());
     let mut all = vec![(Database::connect(sqlite).await.unwrap(), 1999)];
-    all.extend(open("DBDB_TEST_POSTGRES").await.map(|db| (db, 1600)));
-    all.extend(open("DBDB_TEST_MYSQL").await.map(|db| (db, 1000)));
+    all.extend(open("SKIBIDI_TEST_POSTGRES").await.map(|db| (db, 1600)));
+    all.extend(open("SKIBIDI_TEST_MYSQL").await.map(|db| (db, 1000)));
     for (db, count) in all {
         let engine = db.engine();
-        let name = format!("dbdb_wide_{}", std::process::id());
+        let name = format!("skibidi_wide_{}", std::process::id());
         let columns: Vec<_> = (0..count).map(|ix| format!("c{ix} int")).collect();
         db.execute(&format!("CREATE TABLE {name} ({})", columns.join(", "))).await.unwrap();
         db.execute(&format!("INSERT INTO {name} (c0, c{}) VALUES (1, 77), (2, 5)", count - 1)).await.unwrap();

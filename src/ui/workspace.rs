@@ -670,7 +670,7 @@ impl Workspace {
     ) {
         self.save_now(cx);
         self.switches += 1;
-        window.set_window_title(&format!("{} – dbdb", db.config.display_name()));
+        window.set_window_title(&format!("{} – Skibidi Rizz DB", db.config.display_name()));
         let mut queries = Vec::new();
         // A query in front stays there, to run it in the other database.
         let mut front = None;
@@ -842,7 +842,7 @@ impl Workspace {
                 }
             });
             if let Err(error) = saved {
-                eprintln!("dbdb: {error}");
+                eprintln!("skibidi-rizz-db: {error}");
             }
             let work = used.clone();
             let schema = db::spawn(async move { work.schema().await }).await;

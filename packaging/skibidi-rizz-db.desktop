@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Skibidi Rizz DB
+GenericName=Database Client
+Comment=Browse SQLite, PostgreSQL and MySQL databases
+Exec=/usr/bin/skibidi-rizz-db %f
+Icon=skibidi-rizz-db
+Terminal=false
+StartupWMClass=skibidi-rizz-db
+Categories=Development;Database;
+Keywords=sql;sqlite;postgres;postgresql;mysql;database;
+MimeType=application/vnd.sqlite3;application/x-sqlite3;

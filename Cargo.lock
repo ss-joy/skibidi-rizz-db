@@ -1476,31 +1476,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 
 [[package]]
-name = "dbdb"
-version = "1.0.0"
-dependencies = [
- "anyhow",
- "encoding_rs",
- "futures",
- "gpui-kit",
- "lsp-types",
- "memchr",
- "mysql_async",
- "oo7",
- "percent-encoding",
- "rusqlite",
- "rustls",
- "rustls-native-certs",
- "serde",
- "serde_json",
- "tokio",
- "tokio-postgres",
- "tokio-postgres-rustls",
- "tokio-util",
- "url",
-]
-
-[[package]]
 name = "der"
 version = "0.7.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7063,6 +7038,31 @@ name = "siphasher"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cec46f711611ccc34f2e73b2c8a1ae785dc993c84467a374c7f9f70cc30acfb5"
+
+[[package]]
+name = "skibidi-rizz-db"
+version = "1.0.0"
+dependencies = [
+ "anyhow",
+ "encoding_rs",
+ "futures",
+ "gpui-kit",
+ "lsp-types",
+ "memchr",
+ "mysql_async",
+ "oo7",
+ "percent-encoding",
+ "rusqlite",
+ "rustls",
+ "rustls-native-certs",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-postgres",
+ "tokio-postgres-rustls",
+ "tokio-util",
+ "url",
+]
 
 [[package]]
 name = "skrifa"

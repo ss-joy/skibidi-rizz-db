@@ -27,16 +27,29 @@ mod store {
         Ok(keyring)
     }
 
-    fn attributes(id: &str) -> Vec<(&'static str, String)> {
-        vec![("application", "dbdb".into()), ("connection", id.into())]
+    const NAME: &str = "skibidi-rizz-db";
+    /// What the program was called at first. Passwords from then stay where they
+    /// are until they change.
+    const OLD_NAME: &str = "dbdb";
+
+    fn attributes(name: &str, id: &str) -> Vec<(&'static str, String)> {
+        vec![("application", name.into()), ("connection", id.into())]
     }
 
     pub async fn write(id: String, label: String, password: String) -> Result<()> {
-        open().await?.create_item(&label, &attributes(&id), password.as_bytes(), true).await
+        write_as(NAME, id, label, password).await
+    }
+
+    async fn write_as(name: &str, id: String, label: String, password: String) -> Result<()> {
+        open().await?.create_item(&label, &attributes(name, &id), password.as_bytes(), true).await
     }
 
     pub async fn read(id: String) -> Result<Option<String>> {
-        let items = open().await?.search_items(&attributes(&id)).await?;
+        let keyring = open().await?;
+        let mut items = keyring.search_items(&attributes(NAME, &id)).await?;
+        if items.is_empty() {
+            items = keyring.search_items(&attributes(OLD_NAME, &id)).await?;
+        }
         let Some(item) = items.first() else { return Ok(None) };
         item.unlock().await?;
         let secret = item.secret().await?;
@@ -44,7 +57,14 @@ mod store {
     }
 
     pub async fn delete(id: String) -> Result<()> {
-        open().await?.delete(&attributes(&id)).await
+        let keyring = open().await?;
+        keyring.delete(&attributes(NAME, &id)).await?;
+        keyring.delete(&attributes(OLD_NAME, &id)).await
+    }
+
+    #[cfg(test)]
+    pub async fn write_old(id: String, password: String) -> Result<()> {
+        write_as(OLD_NAME, id, "dbdb: a".into(), password).await
     }
 
     pub fn start<T: Send + 'static>(
@@ -59,7 +79,7 @@ type Outcome<T> = Task<Result<T, String>>;
 
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 fn write(config: &ConnectionConfig, cx: &App) -> Outcome<()> {
-    let label = format!("dbdb: {}", config.summary());
+    let label = format!("Skibidi Rizz DB: {}", config.summary());
     store::start(store::write(config.id.clone(), label, config.password.clone()), cx)
 }
 
@@ -75,12 +95,12 @@ fn delete(id: &str, cx: &App) -> Outcome<()> {
 
 #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
 fn address(id: &str) -> String {
-    format!("dbdb/{id}")
+    format!("skibidi-rizz-db/{id}")
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
 fn write(config: &ConnectionConfig, cx: &App) -> Outcome<()> {
-    let task = cx.write_credentials(&address(&config.id), "dbdb", config.password.as_bytes());
+    let task = cx.write_credentials(&address(&config.id), "skibidi-rizz-db", config.password.as_bytes());
     cx.background_spawn(async move { task.await.map_err(|error| error.to_string()) })
 }
 
@@ -135,7 +155,7 @@ pub fn store(config: ConnectionConfig, on_failure: OnFailure, window: &mut Windo
     window
         .spawn(cx, async move |cx| {
             if let Err(error) = put_away(&config, cx).await {
-                eprintln!("dbdb: the password was not saved: {error}");
+                eprintln!("skibidi-rizz-db: the password was not saved: {error}");
                 if on_failure == OnFailure::Offer {
                     cx.update(|window, cx| offer_file(config, window, cx)).ok();
                 }
@@ -157,7 +177,7 @@ pub fn move_old(window: &mut Window, cx: &mut App) {
             for config in &old {
                 if let Err(error) = put_away(config, cx).await {
                     // The next one would fail as well, or ask once more.
-                    eprintln!("dbdb: saved passwords stay in the settings file: {error}");
+                    eprintln!("skibidi-rizz-db: saved passwords stay in the settings file: {error}");
                     break;
                 }
                 moved += 1;
@@ -174,8 +194,8 @@ pub fn move_old(window: &mut Window, cx: &mut App) {
 }
 
 fn offer_file(config: ConnectionConfig, window: &mut Window, cx: &mut App) {
-    let text = "Your system has no password store, or it is locked. Keep it in dbdb's settings file, \
-                unencrypted?";
+    let text = "Your system has no password store, or it is locked. Keep it unencrypted in \
+                the settings file?";
     let note = Notification::warning(text).title("Password not saved").action(
         move |_, _, cx| {
             let config = config.clone();
@@ -221,7 +241,7 @@ mod tests {
     /// Only with a private session bus, never with the keyring of a person.
     #[test]
     fn keeps_passwords() {
-        if std::env::var("DBDB_TEST_KEYRING").is_err() {
+        if std::env::var("SKIBIDI_TEST_KEYRING").is_err() {
             return;
         }
         futures::executor::block_on(async {
@@ -230,17 +250,26 @@ mod tests {
                 super::store::write(id.into(), label.into(), password.into()).await.unwrap()
             };
             assert_eq!(read(id.clone()).await.unwrap(), None);
-            write(&id, "dbdb: a", "pä'ss \\ 😀").await;
-            write("another", "dbdb: a", "other").await;
+            write(&id, "a", "pä'ss \\ 😀").await;
+            write("another", "a", "other").await;
             assert_eq!(read(id.clone()).await.unwrap().unwrap(), "pä'ss \\ 😀");
             // Replaces the old one, also under another label.
-            write(&id, "dbdb: b", "new").await;
+            write(&id, "b", "new").await;
             assert_eq!(read(id.clone()).await.unwrap().unwrap(), "new");
             delete(id.clone()).await.unwrap();
             assert_eq!(read(id.clone()).await.unwrap(), None);
             delete(id).await.unwrap();
             assert_eq!(read("another".into()).await.unwrap().unwrap(), "other");
             delete("another".into()).await.unwrap();
+
+            // One from when the program was called dbdb.
+            let id = format!("old-{}", std::process::id());
+            write_old(id.clone(), "old".into()).await.unwrap();
+            assert_eq!(read(id.clone()).await.unwrap().unwrap(), "old");
+            write(&id, "a", "new").await;
+            assert_eq!(read(id.clone()).await.unwrap().unwrap(), "new");
+            delete(id.clone()).await.unwrap();
+            assert_eq!(read(id).await.unwrap(), None);
         });
     }
 }

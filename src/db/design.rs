@@ -744,7 +744,7 @@ impl Design {
                 // Two columns trade their names.
                 None => {
                     n += 1;
-                    (todo, format!("dbdb_renamed_{n}"))
+                    (todo, format!("skibidi_renamed_{n}"))
                 }
             };
             out.push((std::mem::replace(&mut now[ix].0, to.clone()), to));
@@ -794,7 +794,7 @@ impl Design {
             let mut alter = alter;
             if engine == Engine::Sqlite && self.same_name(name, &table.name) {
                 // SQLite takes `a` and `A` for two tables with the same name.
-                let between = ident(engine, "dbdb_renamed_table");
+                let between = ident(engine, "skibidi_renamed_table");
                 steps.push(format!("{alter} RENAME TO {between}"));
                 alter = format!("ALTER TABLE {between}");
             }
@@ -1095,7 +1095,7 @@ impl Runner<'_> {
         for row in self.read("SELECT lower(name) FROM sqlite_schema").await? {
             taken.extend(row.into_iter().flatten());
         }
-        let mut temporary = "dbdb_new_table".to_string();
+        let mut temporary = "skibidi_new_table".to_string();
         while taken.contains(&temporary) {
             temporary.push('_');
         }
@@ -1510,9 +1510,9 @@ mod tests {
         assert_eq!(
             steps,
             [
-                "RENAME COLUMN \"b\" TO \"dbdb_renamed_1\"",
+                "RENAME COLUMN \"b\" TO \"skibidi_renamed_1\"",
                 "RENAME COLUMN \"c\" TO \"b\"",
-                "RENAME COLUMN \"dbdb_renamed_1\" TO \"c\"",
+                "RENAME COLUMN \"skibidi_renamed_1\" TO \"c\"",
                 "ALTER COLUMN \"id\" DROP DEFAULT",
                 "ALTER COLUMN \"id\" TYPE bigint USING \"id\"::bigint",
                 "ALTER COLUMN \"id\" SET DEFAULT nextval('t_id_seq'::regclass)",

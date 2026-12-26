@@ -2,8 +2,9 @@
 
 ## 1.0.0 – 2026-12-26
 
-The first release of dbdb, a fast desktop client for SQLite, PostgreSQL and MySQL.
-It is a single program for Linux: download it, make it executable, run it.
+The first release of Skibidi Rizz DB, a fast desktop client for SQLite, PostgreSQL and MySQL.
+For Ubuntu and Debian there is a `.deb` to install with a double click. For other Linux
+systems it is a single program: download it, make it executable, run it.
 
 ### What it does
 
@@ -27,7 +28,7 @@ or OpenGL driver, and X11 or XWayland.
 
 - Large PostgreSQL views have no order of their own, so rows can be missing or show up
   twice while scrolling. Sort by a column with different values to prevent that.
-- If the network fails during a query or while saving, it can take minutes until dbdb
+- If the network fails during a query or while saving, it can take minutes until Skibidi Rizz DB
   reports it.
 - Deleting a row doesn't notice that someone else changed its other values.
 - By default, connections are encrypted only when the server supports it. For servers

@@ -778,7 +778,7 @@ fn remember(
         ms: elapsed.as_secs_f64() * 1000.,
     };
     if let Err(error) = history::add(&path, &entry) {
-        eprintln!("dbdb: {error}");
+        eprintln!("skibidi-rizz-db: {error}");
     }
 }
 

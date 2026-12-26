@@ -1,8 +1,8 @@
 {
-  "name": "dbdb",
+  "name": "Skibidi Rizz DB",
   "themes": [
     {
-      "name": "dbdb Dark",
+      "name": "Skibidi Rizz DB Dark",
       "mode": "dark",
       "font.family": "Inter",
       "font.size": 14,
@@ -129,7 +129,7 @@
       }
     },
     {
-      "name": "dbdb Light",
+      "name": "Skibidi Rizz DB Light",
       "mode": "light",
       "font.family": "Inter",
       "font.size": 14,
