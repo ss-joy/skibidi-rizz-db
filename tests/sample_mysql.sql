@@ -1,0 +1,10 @@
+create database shop; use shop;
+create table customers(id bigint unsigned auto_increment primary key, name varchar(100) not null, email varchar(200) unique, active tinyint(1), flags bit(8), balance decimal(12,2), profile json, avatar varbinary(16), created_at datetime);
+set cte_max_recursion_depth=2000000;
+insert into customers(name,email,active,flags,balance,profile,avatar,created_at) with recursive s(i) as (select 1 union all select i+1 from s where i<50000) select concat('Customer ',i), if(i%17=0,null,concat('user',i,'@example.com')), i%3<>0, i%256, (i*7919%100000)/100, json_object('level',i%10), unhex(md5(i)), date_add('2020-01-01',interval i*7 minute) from s;
+create table orders(id bigint primary key, customer_id bigint unsigned not null, status enum('pending','paid','shipped','cancelled'), total decimal(10,2), note varchar(100), created_at timestamp null, key(customer_id), foreign key(customer_id) references customers(id));
+insert into orders with recursive s(i) as (select 1 union all select i+1 from s where i<1000000) select i,1+i%50000,1+i%4,(i*37%50000)/100, if(i%5=0,null,concat('Order note ',i)), date_add('2015-01-01',interval i minute) from s;
+create view paid_orders as select o.id,c.name,o.total from orders o join customers c on c.id=o.customer_id where o.status='paid';
+create table `we``ird` (`a b` int, `select` text); insert into `we``ird` values (1,'back\\slash ''q'''),(2,null);
+analyze table orders, customers;
+create user 'bob'@'%' identified by 'p@ss w0rd'; grant all on shop.* to 'bob'@'%'; GRANT CREATE, DROP, SELECT ON *.* to 'bob'@'%';

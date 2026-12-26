@@ -1,0 +1,47 @@
+[package]
+name = "dbdb"
+version = "1.0.0"
+edition = "2024"
+license = "MIT"
+description = "A fast, native database client for SQLite, PostgreSQL and MySQL"
+
+[features]
+# Lets a script drive the real app in debug builds (see gpui_kit::driver).
+driver = ["gpui-kit/driver"]
+
+[dependencies]
+gpui-kit = { version = "=1.1.0", default-features = false, features = ["gpui-pre", "component", "assets", "x11", "tree-sitter-sql"] }
+anyhow = "1"
+encoding_rs = "0.8"
+futures = "0.3"
+lsp-types = "0.97"
+memchr = "2"
+mysql_async = { version = "0.37", default-features = false, features = ["minimal-rust", "default-rustls-ring"] }
+rusqlite = { version = "0.44", features = ["bundled", "column_decltype", "hooks"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-native-certs = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "net"] }
+tokio-postgres = "0.7"
+tokio-postgres-rustls = "0.13"
+tokio-util = "0.7"
+url = "2"
+percent-encoding = "2"
+
+# GPUI already contains it for the same purpose.
+[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
+oo7 = { version = "0.7", default-features = false, features = ["async-std", "native_crypto"] }
+
+[profile.dev]
+debug = "line-tables-only"
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+panic = "unwind"

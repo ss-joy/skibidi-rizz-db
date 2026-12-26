@@ -1,0 +1,35 @@
+# Changelog
+
+## 1.0.0 – 2026-12-26
+
+The first release of dbdb, a fast desktop client for SQLite, PostgreSQL and MySQL.
+It is a single program for Linux: download it, make it executable, run it.
+
+### What it does
+
+- **Browse** tables of any size: only the rows on screen are fetched. Sort, filter
+  with suggestions, choose columns, and follow references to related rows.
+- **Edit** cells and add, duplicate or delete rows. Changes wait until you save, and
+  are written all together or not at all (except in MySQL tables without
+  transactions, such as MyISAM).
+- **Query** with suggestions for tables, columns and keywords, and a searchable history.
+- **Create and change** tables, and create and delete databases on PostgreSQL and MySQL.
+- **Import** CSV files; **export** to CSV or JSON.
+- **Pick up where you left off**: the last database opens again with its tabs.
+- **Passwords** are kept in the system's password store.
+
+### Requirements
+
+64-bit Intel/AMD Linux with glibc 2.31 or later (most systems from 2020 on), a Vulkan
+or OpenGL driver, and X11 or XWayland.
+
+### Known limits
+
+- Large PostgreSQL views have no order of their own, so rows can be missing or show up
+  twice while scrolling. Sort by a column with different values to prevent that.
+- If the network fails during a query or while saving, it can take minutes until dbdb
+  reports it.
+- Deleting a row doesn't notice that someone else changed its other values.
+- By default, connections are encrypted only when the server supports it. For servers
+  across the internet, set **Encryption** to **Verify**.
+- Not tested: MariaDB, and passwords in KWallet. There are no Windows or Mac builds.

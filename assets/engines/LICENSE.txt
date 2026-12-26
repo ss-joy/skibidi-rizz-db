@@ -1,0 +1,3 @@
+The logos come from Simple Icons (https://simpleicons.org), released under
+CC0 1.0. The MySQL one is cropped to the dolphin. The names and logos are
+trademarks of their owners.
