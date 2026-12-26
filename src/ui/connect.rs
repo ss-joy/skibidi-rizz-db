@@ -1,6 +1,6 @@
 //! The start screen: saved connections and the connection form.
 
-use super::{em, engine_badge, engine_color, error_box, icon, secrets::{self, OnFailure}};
+use super::{em, engine_badge, empty_state, engine_color, error_box, field_icon, icon, ssl_icon, secrets::{self, OnFailure}};
 use crate::db::{
     self, ConnectionConfig, Database, Engine, Schema, SslMode,
     config::{Keep, Settings},
@@ -593,11 +593,10 @@ impl ConnectView {
                     }),
             )
             .child(if self.saved.is_empty() {
-                div()
-                    .px_5()
-                    .text_sm()
-                    .text_color(theme.muted_foreground)
-                    .child("Connections you open are remembered here.")
+                empty_state("plug", "Connections you open are remembered here.", cx)
+                    .flex_1()
+                    .px_3()
+                    .pb(em(60.))
                     .into_any_element()
             } else {
                 v_flex()
@@ -624,8 +623,9 @@ impl ConnectView {
                 .child(div().text_xs().text_color(muted).child(label))
                 .child(input)
         };
-        let text = |label: &'static str, state: &Entity<InputState>| {
-            field(label, Input::new(state).aria_label(label).into_any_element())
+        let text = |label: &'static str, glyph: &str, state: &Entity<InputState>| {
+            let input = Input::new(state).aria_label(label).prefix(field_icon(glyph, cx));
+            field(label, input.into_any_element())
         };
         let row = || h_flex().gap_3().items_end();
         let view = cx.entity();
@@ -671,7 +671,7 @@ impl ConnectView {
             .map(|this| {
                 if self.engine == Engine::Sqlite {
                     this.child(
-                        row().child(text("Database file", &self.path)).child(
+                        row().child(text("Database file", "file", &self.path)).child(
                             Button::new("browse")
                                 .outline()
                                 .icon(icon("folder-open"))
@@ -683,27 +683,37 @@ impl ConnectView {
                 } else {
                     this.child(field(
                         "Paste a connection URL, or fill in the fields",
-                        Input::new(&self.url).aria_label("Connection URL").into_any_element(),
+                        Input::new(&self.url)
+                            .aria_label("Connection URL")
+                            .prefix(field_icon("link", cx))
+                            .into_any_element(),
                     ))
                     .child(
                         row()
-                            .child(text("Host", &self.host))
-                            .child(text("Port", &self.port).flex_none().w(em(96.))),
+                            .child(text("Host", "server", &self.host))
+                            .child(text("Port", "ethernet-port", &self.port).flex_none().w(em(104.))),
                     )
-                    .child(row().child(text("User", &self.user)).child(field(
+                    .child(row().child(text("User", "user", &self.user)).child(field(
                         "Password",
                         Input::new(&self.password)
                             .mask_toggle()
                             .aria_label("Password")
+                            .prefix(field_icon("key-round", cx))
                             .into_any_element(),
                     )))
                     .child(
-                        row().child(text("Database", &self.database)).child(
+                        row().child(text("Database", "database", &self.database)).child(
                             field(
                                 "Encryption",
                                 Button::new("ssl")
                                     .outline()
-                                    .label(ssl.label())
+                                    .accessibility_label(ssl.label())
+                                    .child(
+                                        h_flex()
+                                            .gap_2()
+                                            .child(field_icon(ssl_icon(ssl), cx))
+                                            .child(ssl.label()),
+                                    )
                                     .dropdown_caret(true)
                                     .dropdown_menu(move |mut menu, _, _| {
                                         for mode in SslMode::ALL {
@@ -724,12 +734,12 @@ impl ConnectView {
                                     .into_any_element(),
                             )
                             .flex_none()
-                            .w(em(120.)),
+                            .w(em(136.)),
                         ),
                     )
                 }
             })
-            .child(text("Name", &self.name))
+            .child(text("Name", "tag", &self.name))
             .when(self.engine != Engine::Sqlite, |this| {
                 this.child(
                     Checkbox::new("save-password")
@@ -769,6 +779,7 @@ impl ConnectView {
                     .child(
                         Button::new("connect")
                             .primary()
+                            .icon(icon("plug"))
                             .label(if busy { "Connecting…" } else { "Connect" })
                             .loading(busy)
                             .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx))),

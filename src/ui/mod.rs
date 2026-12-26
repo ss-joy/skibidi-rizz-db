@@ -13,8 +13,8 @@ pub mod table;
 pub mod theme;
 pub mod workspace;
 
-use crate::db::Engine;
-use gpui_kit::component::{ActiveTheme as _, Icon, h_flex};
+use crate::db::{Engine, Kind, config::SslMode};
+use gpui_kit::component::{ActiveTheme as _, Icon, Theme, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::{borrow::Cow, time::Duration};
@@ -42,6 +42,71 @@ impl AssetSource for Assets {
 /// Any icon of the Lucide set by its name.
 pub fn icon(name: &str) -> Icon {
     Icon::empty().path(format!("icons/{name}.svg"))
+}
+
+/// What the values of a column are: an icon and its color. A key or a reference
+/// says more than the type, and colors are for what helps to tell columns apart.
+pub fn column_icon(kind: Kind, key: bool, link: bool, theme: &Theme) -> (&'static str, Hsla) {
+    let muted = theme.muted_foreground;
+    match kind {
+        _ if key => ("key-round", theme.yellow),
+        _ if link => ("link-2", theme.primary),
+        Kind::Integer => ("hash", theme.blue.opacity(0.85)),
+        Kind::Number => ("decimals-arrow-right", theme.blue.opacity(0.85)),
+        Kind::Text => ("type", muted),
+        Kind::Bool => ("toggle-left", theme.green.opacity(0.85)),
+        Kind::Temporal => ("calendar-days", theme.magenta.opacity(0.85)),
+        Kind::Json => ("braces", theme.cyan.opacity(0.85)),
+        Kind::Binary => ("binary", muted),
+        Kind::Uuid => ("scan-text", muted),
+        Kind::Other => ("shapes", muted),
+    }
+}
+
+/// [`column_icon`] at the size that goes with small text.
+pub fn column_glyph(kind: Kind, key: bool, link: bool, theme: &Theme) -> Icon {
+    let (name, color) = column_icon(kind, key, link, theme);
+    icon(name).size_3p5().flex_none().text_color(color)
+}
+
+pub fn ssl_icon(mode: SslMode) -> &'static str {
+    match mode {
+        SslMode::Prefer => "shield",
+        SslMode::Disable => "shield-off",
+        SslMode::Require => "lock",
+        SslMode::Verify => "shield-check",
+    }
+}
+
+/// An icon at the start of a text box.
+pub fn field_icon(name: &str, cx: &App) -> Icon {
+    icon(name).size_3p5().flex_none().text_color(cx.theme().muted_foreground)
+}
+
+/// A small icon with a text, as in the status bar.
+pub fn icon_text(name: &str, text: impl Into<SharedString>) -> Div {
+    h_flex().flex_none().gap_1p5().child(icon(name).size_3().flex_none()).child(text.into())
+}
+
+/// What is shown where there is nothing else to see.
+pub fn empty_state(name: &str, text: impl Into<SharedString>, cx: &App) -> Div {
+    let theme = cx.theme();
+    v_flex()
+        .items_center()
+        .justify_center()
+        .gap_3()
+        .text_sm()
+        .text_color(theme.muted_foreground)
+        .child(
+            h_flex()
+                .flex_none()
+                .size(em(48.))
+                .justify_center()
+                .rounded(em(14.))
+                .bg(theme.primary.opacity(0.1))
+                .child(icon(name).size(em(22.)).text_color(theme.primary.opacity(0.9))),
+        )
+        .child(div().max_w_full().px_3().text_center().child(text.into()))
 }
 
 pub fn engine_color(engine: Engine) -> Hsla {
@@ -163,6 +228,52 @@ pub fn progress_line(active: bool, cx: &App) -> Div {
 mod tests {
     use super::*;
     use core::prelude::v1::test;
+
+    /// A wrong name would leave an empty space without any error.
+    #[test]
+    fn icons_exist() {
+        let exists = |name: &str| {
+            let path = format!("icons/{name}.svg");
+            assert!(matches!(Assets.load(&path), Ok(Some(_))), "there is no icon {name}");
+        };
+        let sources = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ui");
+        let mut found = 0;
+        for file in std::fs::read_dir(sources).unwrap() {
+            let text = std::fs::read_to_string(file.unwrap().path()).unwrap();
+            let text = text.split("#[cfg(test)]").next().unwrap();
+            for call in ["icon(\"", "icon_text(\"", "field_icon(\"", "empty_state(\""] {
+                for part in text.split(call).skip(1) {
+                    exists(part.split('"').next().unwrap());
+                    found += 1;
+                }
+            }
+        }
+        assert!(found > 80, "{found}");
+        // Names that are not written right behind such a call.
+        for name in [
+            "file", "server", "ethernet-port", "user", "database", "tag", "rows-3", "list-tree",
+            "columns-3", "zap", "link-2", "code", "file-spreadsheet", "file-braces", "table-2",
+            "square-terminal", "clock", "refresh-cw", "a-large-small", "hourglass", "play", "check",
+            "circle-check", "circle-x", "search-x", "eye", "eye-off", "folder", "folder-open",
+            "chevron-right", "chevron-down", "external-link", "copy", "file-input", "pencil",
+            "square-check", "square", "square-minus", "trash", "ban", "text-cursor", "undo-2",
+            "copy-plus", "sun", "moon", "sun-moon", "log-out", "table",
+        ] {
+            exists(name);
+        }
+        let theme = Theme::default();
+        for kind in [
+            Kind::Integer, Kind::Number, Kind::Text, Kind::Bool, Kind::Temporal, Kind::Json,
+            Kind::Binary, Kind::Uuid, Kind::Other,
+        ] {
+            exists(column_icon(kind, false, false, &theme).0);
+        }
+        exists(column_icon(Kind::Text, true, true, &theme).0);
+        exists(column_icon(Kind::Text, false, true, &theme).0);
+        for mode in SslMode::ALL {
+            exists(ssl_icon(mode));
+        }
+    }
 
     #[test]
     fn formats_numbers() {

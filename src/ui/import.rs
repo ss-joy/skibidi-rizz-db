@@ -1,8 +1,8 @@
 //! The dialog that loads a CSV file into a table.
 
-use super::{design::places, em, error_box, icon, thousands, workspace::Workspace, zoom};
+use super::{column_glyph, design::places, em, error_box, field_icon, icon, thousands, workspace::Workspace, zoom};
 use crate::db::{
-    self, CancellationToken, Database, Schema, Table,
+    self, CancellationToken, Database, Kind, Schema, Table,
     csv::{self, Format, Scan, Type},
     import::{self, Import},
     sql,
@@ -576,6 +576,12 @@ impl ImportDialog {
                     }
                 };
                 let used = label != LEAVE_OUT;
+                let kind = match &self.target {
+                    Some(table) => {
+                        self.columns.get(ix).copied().flatten().map(|ix| table.columns[ix].kind)
+                    }
+                    None => self.types.get(ix).copied().flatten().map(kind_of),
+                };
                 let menu =
                     self.menu(("column", ix), label, move |this| choices(this, ix), cx).w_full();
                 let theme = cx.theme();
@@ -592,6 +598,10 @@ impl ImportDialog {
                     .gap_3()
                     .when(ix > 0, |this| this.border_t_1().border_color(theme.border))
                     .when(!used, |this| this.text_color(theme.muted_foreground))
+                    .child(match kind {
+                        Some(kind) => column_glyph(kind, false, false, theme),
+                        None => icon("minus").size_3p5().flex_none(),
+                    })
                     .child(div().w(em(160.)).flex_none().truncate().child(name))
                     .child(
                         div()
@@ -648,6 +658,16 @@ impl ImportDialog {
     }
 }
 
+fn kind_of(kind: Type) -> Kind {
+    match kind {
+        Type::Text => Kind::Text,
+        Type::Integer => Kind::Integer,
+        Type::Number => Kind::Number,
+        Type::Bool => Kind::Bool,
+        Type::Date | Type::DateTime => Kind::Temporal,
+    }
+}
+
 const LEAVE_OUT: &str = "Leave out";
 
 impl Drop for ImportDialog {
@@ -696,7 +716,11 @@ impl Render for ImportDialog {
                         .text_color(cx.theme().muted_foreground)
                         .child("Path of the file, then Enter"),
                 )
-                .child(Input::new(&self.path_box).aria_label("Path of the file"))
+                .child(
+                    Input::new(&self.path_box)
+                        .aria_label("Path of the file")
+                        .prefix(field_icon("file-spreadsheet", cx)),
+                )
                 .into_any_element(),
             None if self.scanning.is_none() => div().into_any_element(),
             None => h_flex()
@@ -757,7 +781,13 @@ impl Render for ImportDialog {
                     .gap_1()
                     .text_sm()
                     .text_color(theme.yellow)
-                    .children(notes.into_iter().map(|note| div().child(note)))
+                    .children(notes.into_iter().map(|note| {
+                        h_flex()
+                            .items_start()
+                            .gap_2()
+                            .child(icon("triangle-alert").size_3p5().mt(px(3.)).flex_none())
+                            .child(div().flex_1().min_w_0().child(note))
+                    }))
             }))
             .when_some(self.error.clone(), |this, error| this.child(error_box(error, cx)))
             .child(
@@ -786,6 +816,7 @@ impl Render for ImportDialog {
                     .child(
                         Button::new("import")
                             .primary()
+                            .icon(icon("file-input"))
                             .label(match total {
                                 _ if self.running.is_some() => "Importing…".into(),
                                 0 => "Import".into(),

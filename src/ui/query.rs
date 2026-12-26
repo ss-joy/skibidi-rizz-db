@@ -1,10 +1,10 @@
 //! A tab with a SQL editor and its results.
 
 use super::{
-    duration, em, error_box,
+    duration, em, empty_state, error_box,
     export::{self, locate, starts},
     grid::{Cell, Grid, GridEvent, Source},
-    icon, inspector, progress_line, table, thousands, workspace::ShowHistory, zoom,
+    icon, icon_text, inspector, progress_line, table, thousands, workspace::ShowHistory, zoom,
 };
 use crate::db::{
     self, CancellationToken, Chunk, ColumnMeta, Database, Engine, Event, Kind, RunOptions, Schema,
@@ -576,6 +576,7 @@ impl QueryView {
                 Button::new("run-all")
                     .ghost()
                     .small()
+                    .icon(icon("list-video"))
                     .label("Run all")
                     .tooltip_with_action("Run every statement", &RunAll, None)
                     .on_click(cx.listener(|this, _, window, cx| this.run(true, window, cx))),
@@ -597,7 +598,9 @@ impl QueryView {
                         .rounded(theme.radius)
                         .bg(theme.yellow.opacity(0.14))
                         .text_xs()
+                        .gap_1p5()
                         .text_color(theme.yellow)
+                        .child(icon("git-commit-horizontal").size_3p5().flex_none())
                         .child("Transaction open"),
                 )
             })
@@ -624,14 +627,14 @@ impl QueryView {
                         .disabled(!complete)
                         .tooltip("Export these rows")
                         .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
-                            let entry = |label: &'static str, format: &'static str| {
+                            let entry = |label: &'static str, glyph: &str, format: &'static str| {
                                 let view = view.clone();
-                                PopupMenuItem::new(label).on_click(move |_, window, cx| {
+                                PopupMenuItem::new(label).icon(icon(glyph)).on_click(move |_, window, cx| {
                                     view.update(cx, |this, cx| this.export(format, window, cx))
                                 })
                             };
-                            menu.item(entry("Export as CSV", "csv"))
-                                .item(entry("Export as JSON", "json"))
+                            menu.item(entry("Export as CSV", "file-spreadsheet", "csv"))
+                                .item(entry("Export as JSON", "file-braces", "json"))
                         }),
                 )
             })
@@ -639,23 +642,17 @@ impl QueryView {
 
     fn render_results(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let hint = |text: &str| {
-            h_flex()
-                .size_full()
-                .justify_center()
-                .text_sm()
-                .text_color(theme.muted_foreground)
-                .child(div().min_w_0().px_3().text_center().child(text.to_string()))
-                .into_any_element()
+        let hint = |glyph: &str, text: &str| {
+            empty_state(glyph, text.to_string(), cx).size_full().into_any_element()
         };
         let Some(outcome) = self.outcomes.get(self.active) else {
-            return hint(if self.running.is_some() {
-                "Running…"
+            return if self.running.is_some() {
+                hint("hourglass", "Running…")
             } else if cfg!(target_os = "macos") {
-                "Press ⌘ Enter to run the statement at the cursor"
+                hint("play", "Press ⌘ Enter to run the statement at the cursor")
             } else {
-                "Press Ctrl+Enter to run the statement at the cursor"
-            });
+                hint("play", "Press Ctrl+Enter to run the statement at the cursor")
+            };
         };
         let body = match (&outcome.status, &outcome.grid) {
             (Status::Failed(error), _) => {
@@ -681,8 +678,8 @@ impl QueryView {
                     .into_any_element()
             }
             (_, Some(grid)) => grid.clone().into_any_element(),
-            (Status::Running, None) => hint("Running…"),
-            (Status::Done { summary, .. }, None) => hint(summary),
+            (Status::Running, None) => hint("hourglass", "Running…"),
+            (Status::Done { summary, .. }, None) => hint("check", summary),
         };
         v_flex()
             .size_full()
@@ -719,14 +716,17 @@ impl QueryView {
 
     fn render_status(&self, cx: &App) -> impl IntoElement {
         let theme = cx.theme();
-        let (left, right) = match self.outcomes.get(self.active) {
+        let (glyph, left, right) = match self.outcomes.get(self.active) {
             Some(Outcome { status: Status::Done { summary, elapsed }, .. }) => {
-                (summary.clone(), duration(*elapsed))
+                (Some(("circle-check", theme.green)), summary.clone(), duration(*elapsed))
             }
             Some(Outcome { status: Status::Running, grid: Some(grid), .. }) => {
-                (format!("{} rows so far…", thousands(grid.read(cx).source.rows as u64)), String::new())
+                let text = format!("{} rows so far…", thousands(grid.read(cx).source.rows as u64));
+                (Some(("hourglass", theme.muted_foreground)), text, String::new())
             }
-            Some(Outcome { status: Status::Failed(_), .. }) => ("Failed".into(), String::new()),
+            Some(Outcome { status: Status::Failed(_), .. }) => {
+                (Some(("circle-x", theme.red)), "Failed".into(), String::new())
+            },
             _ => Default::default(),
         };
         h_flex()
@@ -737,9 +737,11 @@ impl QueryView {
             .border_color(theme.border)
             .text_xs()
             .text_color(theme.muted_foreground)
+            .gap_1p5()
+            .children(glyph.map(|(name, color)| icon(name).size_3().flex_none().text_color(color)))
             .child(left)
             .child(div().flex_1())
-            .child(right)
+            .when(!right.is_empty(), |this| this.child(icon_text("timer", right)))
     }
 }
 

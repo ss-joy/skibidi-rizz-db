@@ -4,7 +4,7 @@
 //! elements, and the scroll position is an `f64`. GPUI's pixels are `f32`,
 //! which cannot address single rows any more after a few hundred thousand.
 
-use super::{em, export, icon, thousands, zoom};
+use super::{column_icon, em, export, icon, thousands, zoom};
 use crate::db::{ColumnMeta, Kind, Table, config::Position, rows::{is_abbreviated, pretty_json}};
 use gpui_kit::component::{
     ActiveTheme as _, Icon, IconName, Sizable as _,
@@ -34,6 +34,9 @@ const MAX_AUTO_COLUMN: f32 = 380.;
 const RESIZE_REACH: f32 = 5.;
 /// Longer cell text is cut before it reaches the text shaper.
 const MAX_CELL_CHARS: usize = 400;
+/// The icon of a column and the space behind it.
+const HEADER_ICON: f32 = 13.;
+const ICON_GAP: f32 = 6.;
 /// Longer text is edited in a box with several lines.
 const MAX_INLINE_CHARS: usize = 100;
 /// Height of a value in the list of choices.
@@ -212,6 +215,8 @@ pub struct Grid<S: Source> {
     pub source: S,
     /// Set when cells can be edited: for each column whether it can be NULL.
     pub nullable: Option<Vec<bool>>,
+    /// Columns of the primary key, which get their own icon.
+    pub keys: Vec<bool>,
     editor: Option<Editor>,
     columns: Rc<[ColumnMeta]>,
     widths: Vec<f32>,
@@ -283,6 +288,7 @@ impl<S: Source> Grid<S> {
         let mut this = Self {
             source,
             nullable: None,
+            keys: Vec::new(),
             editor: None,
             columns: Rc::from([]),
             widths: Vec::new(),
@@ -456,7 +462,7 @@ impl<S: Source> Grid<S> {
     fn header_width(&self, col: usize) -> f32 {
         let column = &self.columns[col];
         let chars = column.name.chars().count() + column.type_name.chars().count().min(14) + 1;
-        (chars as f32 * self.char_width + 2. * (CELL_PADDING * self.zoom) + 18. * self.zoom).clamp(MIN_COLUMN * self.zoom, MAX_AUTO_COLUMN * self.zoom)
+        (chars as f32 * self.char_width + 2. * (CELL_PADDING * self.zoom) + (18. + HEADER_ICON + ICON_GAP) * self.zoom).clamp(MIN_COLUMN * self.zoom, MAX_AUTO_COLUMN * self.zoom)
     }
 
     fn fitted_width(&self, col: usize, rows: Range<u64>, max: f32) -> f32 {
@@ -642,6 +648,11 @@ impl<S: Source> Grid<S> {
         jump.cols
             .iter()
             .all(|col| matches!(self.source.cell(row, *col), Cell::Text(text) if !is_abbreviated(text)))
+    }
+
+    /// Whether the column refers to another table.
+    pub fn is_link(&self, col: usize) -> bool {
+        self.jumps.iter().any(|jump| !jump.incoming && jump.cols.contains(&col))
     }
 
     /// Where a cell leads to.
@@ -1427,12 +1438,12 @@ impl<S: Source> Grid<S> {
         let sorting = |menu: PopupMenu, col: usize| {
             menu.item(item(
                 "Sort ascending".into(),
-                IconName::ArrowUp.into(),
+                icon("arrow-up-narrow-wide"),
                 Rc::new(move |_, cx| cx.emit(GridEvent::SortBy { col, descending: false })),
             ))
             .item(item(
                 "Sort descending".into(),
-                IconName::ArrowDown.into(),
+                icon("arrow-down-wide-narrow"),
                 Rc::new(move |_, cx| cx.emit(GridEvent::SortBy { col, descending: true })),
             ))
         };
@@ -1458,7 +1469,7 @@ impl<S: Source> Grid<S> {
                 );
                 let filter = item(
                     "Filter by this column…".into(),
-                    IconName::Search.into(),
+                    icon("funnel"),
                     Rc::new(move |_, cx| cx.emit(GridEvent::Condition(col))),
                 );
                 let menu = menu.separator().item(filter).separator().item(only).item(hide);
@@ -1604,12 +1615,12 @@ impl<S: Source> Grid<S> {
             .item(item("Copy".into(), IconName::Copy.into(), Rc::new(|grid, cx| grid.copy(false, cx))))
             .item(item(
                 "Copy with headers".into(),
-                IconName::Copy.into(),
+                icon("table-properties"),
                 Rc::new(|grid, cx| grid.copy(true, cx)),
             ))
             .item(item(
                 "Copy row as JSON".into(),
-                IconName::Copy.into(),
+                icon("braces"),
                 Rc::new(move |grid, cx| {
                     let Some(text) = grid.row_json(row) else { return };
                     if let Err(error) = copy_text(text, cx) {
@@ -1636,12 +1647,12 @@ impl<S: Source> Grid<S> {
                 None => "NULL".into(),
             };
             for (verb, glyph, exclude) in
-                [("Only", IconName::Search, false), ("Without", IconName::Close, true)]
+                [("Only", icon("funnel"), false), ("Without", icon("funnel-x"), true)]
             {
                 let value = value.clone();
                 menu = menu.item(item(
                     format!("{verb} “{shown}”").into(),
-                    glyph.into(),
+                    glyph,
                     Rc::new(move |_, cx| {
                         cx.emit(GridEvent::Filter { col, value: value.clone(), exclude })
                     }),
@@ -2000,6 +2011,10 @@ impl<S: Source> Grid<S> {
                 });
                 let arrow_width = arrow.as_ref().map_or(0., |arrow| 5. + f(arrow.width));
                 let room = width - 2. * padding - f(name.width) - arrow_width;
+                // The name is more important than the icon.
+                let icon_width = (HEADER_ICON + ICON_GAP) * zoom;
+                let icon_width = if icon_width <= room + padding / 2. { icon_width } else { 0. };
+                let room = room - icon_width;
                 // Shown only when all of it fits.
                 let type_width = Some(7. + f(type_name.width)).filter(|w| *w <= room + padding / 2.);
                 // Above numbers, which are on the right.
@@ -2007,10 +2022,22 @@ impl<S: Source> Grid<S> {
                     true => (room - type_width.unwrap_or(0.)).max(0.),
                     false => 0.,
                 };
-                let mut end = x + padding + shift + f(name.width);
+                let name_left = x + padding + shift + icon_width;
+                let mut end = name_left + f(name.width);
                 let inner = rect(x, top, width - padding / 2., header_height);
                 clip(window, inner, &mut |window| {
-                    let origin = point(px(x + padding + shift), px(top));
+                    if icon_width > 0. {
+                        let key = self.keys.get(col) == Some(&true);
+                        let link = self.is_link(col);
+                        let (name, color) = column_icon(column.kind, key, link, cx.theme());
+                        let side = (HEADER_ICON * zoom).round();
+                        let icon_top = top + ((header_height - side) / 2.).round();
+                        let bounds = rect((x + padding + shift).round(), icon_top, side, side);
+                        let path = format!("icons/{name}.svg").into();
+                        let unit = TransformationMatrix::unit();
+                        let _ = window.paint_svg(bounds, path, None, unit, color, cx);
+                    }
+                    let origin = point(px(name_left), px(top));
                     let _ = name.paint(origin, px(header_height), TextAlign::Left, None, window, cx);
                     if let Some(arrow) = &arrow {
                         let origin = point(px(end + 5.), px(top));

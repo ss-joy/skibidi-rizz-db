@@ -1,6 +1,6 @@
 //! The dialogs that create and delete databases, and delete tables.
 
-use super::{em, error_box, icon, zoom, workspace::{Workspace, table_icon}};
+use super::{em, error_box, field_icon, icon, zoom, workspace::{Workspace, table_color, table_icon}};
 use crate::db::{Database, Engine, Table, TableKind, sql};
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, WindowExt as _,
@@ -297,9 +297,13 @@ impl Render for DatabaseDialog {
                 v_flex()
                     .gap_1()
                     .child(div().text_xs().text_color(theme.muted_foreground).child("Name"))
-                    .child(Input::new(name).aria_label("Name").disabled(busy)),
+                    .child(Input::new(name)
+                            .aria_label("Name")
+                            .prefix(field_icon("database", cx))
+                            .disabled(busy)),
                 Button::new("create")
                     .primary()
+                    .icon(icon("plus"))
                     .label(if busy { "Creating…" } else { "Create" })
                     .disabled(busy || name.read(cx).value().trim().is_empty()),
             ),
@@ -358,6 +362,7 @@ impl Render for DatabaseDialog {
                     });
                 let confirm = Button::new("delete")
                     .danger()
+                    .icon(icon("trash"))
                     .label(if busy { "Deleting…" } else { "Delete database" })
                     .disabled(busy || selected.is_none());
                 (body, confirm)
@@ -386,7 +391,7 @@ impl Render for DatabaseDialog {
                                 table_icon(table)
                                     .size_3p5()
                                     .flex_none()
-                                    .text_color(theme.muted_foreground),
+                                    .text_color(table_color(table, theme)),
                             )
                             .child(div().min_w_0().truncate().child(name))
                     }));
@@ -419,6 +424,7 @@ impl Render for DatabaseDialog {
                     );
                 let confirm = Button::new("delete")
                     .danger()
+                    .icon(icon("trash"))
                     .label(if busy {
                         "Deleting…".into()
                     } else {

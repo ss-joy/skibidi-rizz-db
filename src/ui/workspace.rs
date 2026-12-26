@@ -1,11 +1,11 @@
 //! An open database: the table list and the tabs.
 
-use super::{databases, design, em, engine_badge, history::{HistoryEvent, HistoryView}, icon, import, one_line, query::{QueryEvent, QueryView}, short_count, table::{SaveChanges, TableEvent, TableView, jumps}, zoom};
+use super::{databases, design, em, empty_state, engine_badge, history::{HistoryEvent, HistoryView}, icon, icon_text, import, one_line, query::{QueryEvent, QueryView}, short_count, table::{SaveChanges, TableEvent, TableView, jumps}, zoom};
 use crate::db::{
     self, ConnectionConfig, Database, Engine, Schema, Table, TableKind, config::{LastUsed, OpenTabs, SavedTab, Settings, TableTab}, history::Place, sql::{self, Filter},
 };
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _,
+    ActiveTheme as _, Theme, Disableable as _, Sizable as _, WindowExt as _,
     button::{Button, ButtonVariants as _},
     command::{Command, CommandGroup, CommandItem, CommandState},
     h_flex,
@@ -1015,7 +1015,7 @@ impl Workspace {
         menu.item(item("Open in new tab", "external-link", |this, table, window, cx| {
             this.open_table(table.clone(), true, window, cx)
         }))
-        .item(item("Query this table", "square-pen", |this, table, window, cx| {
+        .item(item("Query this table", "square-terminal", |this, table, window, cx| {
             let name = sql::readable_name(this.db.engine(), table);
             this.open_query(&format!("SELECT *\nFROM {name}\nLIMIT 100;"), window, cx);
             this.schedule_save(cx);
@@ -1216,7 +1216,7 @@ impl Workspace {
         let room = window.viewport_size().height - px(190. * zoom(cx));
         let height = px(420. * zoom(cx)).min(room).max(px(60.));
         let commands = ["New query", "Query history", "New table", "Import CSV", "Refresh", "Switch theme", "Disconnect"];
-        let icons = ["square-pen", "clock", "table", "file-input", "refresh-cw", "sun-moon", "log-out"];
+        let icons = ["square-terminal", "clock", "table", "file-input", "refresh-cw", "sun-moon", "log-out"];
         // Internal tables would bury the commands.
         let engine = self.db.engine();
         let internal = |name: &String| sql::is_internal_schema(engine, name);
@@ -1306,6 +1306,10 @@ impl Workspace {
             Engine::Mysql => ("Databases", ["database", "database"]),
             _ => ("Schemas", ["folder", "folder-open"]),
         };
+        let schema_color = match self.db.engine() {
+            Engine::Mysql => theme.primary,
+            _ => theme.yellow.opacity(0.8),
+        };
         const INDENT: f32 = 16.;
         const TABLE_ROW: &str = "table-row";
         range
@@ -1370,7 +1374,11 @@ impl Workspace {
                             .text_color(theme.muted_foreground)
                             .hover(|this| this.bg(theme.sidebar_accent))
                             .child(icon(chevron).size_3p5().flex_none())
-                            .child(icon(schema_icons[usize::from(!*collapsed)]).size_3p5().flex_none())
+                            .child(icon(schema_icons[usize::from(!*collapsed)])
+                                    .size_3p5()
+                                    .flex_none()
+                                    .text_color(schema_color),
+                            )
                             .child(
                                 div()
                                     .flex_1()
@@ -1461,7 +1469,11 @@ impl Workspace {
                             })
                             .when(!enabled, |this| this.opacity(0.5).cursor_default())
                             .child(row_icon.size_3p5().flex_none().text_color(
-                                if selected { theme.primary } else { theme.muted_foreground },
+                                match ticked {
+                                    Some(false) => theme.muted_foreground,
+                                    Some(true) => theme.primary,
+                                    None => table_color(table, theme),
+                                },
                             ))
                             .child(div().flex_1().min_w_0().truncate().child(one_line(&table.name)))
                             .children(count)
@@ -1526,7 +1538,10 @@ impl Workspace {
                                 .px_1()
                                 .text_xs()
                                 .text_color(theme.muted_foreground)
-                                .child(text),
+                                .child(icon_text(
+                                    if engine == Engine::Sqlite { "database" } else { "server" },
+                                    text,
+                                )),
                         )
                     })
                     .when(self.db.engine() != Engine::Sqlite, |this| {
@@ -1649,18 +1664,13 @@ impl Workspace {
                     ),
             )
             .child(if count == 0 {
-                let message = if self.schema.tables.is_empty() {
-                    "This database has no tables yet."
+                if self.schema.tables.is_empty() {
+                    empty_state("table-2", "This database has no tables yet.", cx)
                 } else {
-                    "No table matches."
-                };
-                div()
-                    .px_4()
-                    .py_2()
-                    .text_sm()
-                    .text_color(theme.muted_foreground)
-                    .child(message)
-                    .into_any_element()
+                    empty_state("search-x", "No table matches.", cx)
+                }
+                .pt(em(48.))
+                .into_any_element()
             } else {
                 uniform_list(
                     "tables",
@@ -1724,13 +1734,15 @@ impl Workspace {
         let theme = cx.theme();
         let tabs = self.tabs.iter().enumerate().map(|(ix, tab)| {
             let active = ix == self.active;
-            let (label, tab_icon): (SharedString, _) = match &tab.view {
+            let (label, tab_icon, color): (SharedString, _, _) = match &tab.view {
                 View::Table(view, _) => {
                     let view = view.read(cx);
                     let name = if tab.related { view.title() } else { view.table.name.clone() };
-                    (one_line(&name).into(), table_icon(&view.table))
+                    (one_line(&name).into(), table_icon(&view.table), table_color(&view.table, theme))
                 }
-                View::Query(view, _) => (view.read(cx).title.clone(), icon("square-pen")),
+                View::Query(view, _) => {
+                    (view.read(cx).title.clone(), icon("square-terminal"), theme.green)
+                },
             };
             let group = SharedString::from(format!("tab-{}", tab.id));
             h_flex()
@@ -1755,7 +1767,12 @@ impl Workspace {
                 .when(!active, |this| {
                     this.text_color(theme.muted_foreground).hover(|this| this.bg(theme.sidebar_accent))
                 })
-                .child(tab_icon.size_3p5().flex_none())
+                .child(
+                    tab_icon
+                        .size_3p5()
+                        .flex_none()
+                        .text_color(if active { color } else { color.opacity(0.6) }),
+                )
                 .child(div().min_w_0().truncate().when(tab.preview, |this| this.italic()).child(label))
                 .when(tab.unsaved(cx).is_some(), |this| {
                     this.child(div().size(em(6.)).flex_none().rounded_full().bg(theme.yellow))
@@ -1815,21 +1832,26 @@ impl Workspace {
     fn render_welcome(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let command = if cfg!(target_os = "macos") { "⌘" } else { "Ctrl" };
-        let tip = |keys: String, text: &'static str| {
+        let tip = |glyph: &str, keys: String, text: &'static str| {
             h_flex()
                 .gap_3()
                 .text_sm()
                 .text_color(theme.muted_foreground)
+                .child(icon(glyph).size_4().flex_none().text_color(theme.primary.opacity(0.85)))
+                .child(div().flex_1().child(text))
                 .child(
                     div()
-                        .w(em(84.))
-                        .text_right()
+                        .px_1p5()
+                        .py(px(2.))
+                        .rounded(em(5.))
+                        .border_1()
+                        .border_color(theme.border)
+                        .bg(theme.muted)
                         .font_family(theme.mono_font_family.clone())
                         .text_xs()
                         .text_color(theme.foreground)
                         .child(keys),
                 )
-                .child(text)
         };
         v_flex()
             .size_full()
@@ -1839,12 +1861,13 @@ impl Workspace {
             .child(engine_badge(self.db.engine(), 52.))
             .child(
                 v_flex()
-                    .gap_2()
-                    .child(tip(format!("{command} P"), "Go to a table"))
-                    .child(tip(format!("{command} T"), "New SQL query"))
-                    .child(tip(HISTORY_KEYS.into(), "Queries you ran before"))
-                    .child(tip("F5".into(), "Refresh"))
-                    .child(tip(format!("{command} + / −"), "Text size")),
+                    .w(em(270.))
+                    .gap_2p5()
+                    .child(tip("table-2", format!("{command} P"), "Go to a table"))
+                    .child(tip("square-terminal", format!("{command} T"), "New SQL query"))
+                    .child(tip("clock", HISTORY_KEYS.into(), "Queries you ran before"))
+                    .child(tip("refresh-cw", "F5".into(), "Refresh"))
+                    .child(tip("a-large-small", format!("{command} + / −"), "Text size")),
             )
     }
 }
@@ -1860,6 +1883,14 @@ async fn open_database(config: ConnectionConfig) -> db::Result<(Arc<Database>, A
 
 pub fn table_icon(table: &Table) -> gpui_kit::component::Icon {
     icon(if table.kind == TableKind::View { "eye" } else { "table-2" })
+}
+
+/// Tells tables from views at a glance.
+pub fn table_color(table: &Table, theme: &Theme) -> Hsla {
+    match table.kind {
+        TableKind::View => theme.magenta.opacity(0.85),
+        TableKind::Table => theme.blue.opacity(0.85),
+    }
 }
 
 impl Render for Workspace {

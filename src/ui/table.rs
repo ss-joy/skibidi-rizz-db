@@ -1,19 +1,19 @@
 //! A tab showing one table: data, filters and structure.
 
 use super::{
-    duration, em, error_box, export,
+    column_glyph, duration, em, empty_state, error_box, export, field_icon,
     grid::{Cell, Grid, GridEvent, Jump, RowState, Source, Ticked},
-    icon, inspector, progress_line, thousands, zoom,
+    icon, icon_text, inspector, progress_line, thousands, zoom,
 };
 use crate::db::config::{Position, TableTab};
 use crate::db::{
     self, Anchor, CancellationToken, Chunk, ColumnMeta, Database, Engine, Kind, PageRequest,
     Schema, Structure, Table, TableKind,
-    rows::is_abbreviated,
+    rows::is_abbreviated, schema::Column,
     sql::{self, Filter, Identity, NewRow, Op, RowUpdate, Sort, Suggestion},
 };
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, WindowExt as _,
+    ActiveTheme as _, Icon, Disableable as _, Selectable as _, Sizable as _, WindowExt as _,
     button::{Button, ButtonVariants as _},
     h_flex,
     input::{Enter, Escape, IndentInline, Input, InputEvent, InputState, MoveDown, MoveUp},
@@ -753,6 +753,7 @@ impl TableView {
             let mut grid = Grid::new(Pages::new(None, None), metas(&table), cx);
             grid.source.edits = Edits::new(&db, &table);
             grid.nullable = nullable(&db, &table);
+            grid.keys = keys(&table);
             grid.filterable = true;
             if !saved.hidden.is_empty() {
                 grid.hide(|col| saved.hidden.contains(&table.columns[col].name), cx);
@@ -945,8 +946,10 @@ impl TableView {
         let changed = **self.grid.read(cx).columns() != *columns;
         let edits = Edits::new(&self.db, &self.table);
         let nullable = nullable(&self.db, &self.table);
+        let keys = keys(&self.table);
         self.grid.update(cx, |grid, _| {
             grid.nullable = nullable;
+            grid.keys = keys;
             if changed || grid.source.edits.identity != edits.identity {
                 if grid.source.edits.count() > 0 {
                     self.save_error =
@@ -1931,6 +1934,7 @@ impl TableView {
                                 Button::new("discard-changes")
                                     .ghost()
                                     .small()
+                                    .icon(icon("undo-2"))
                                     .label("Discard")
                                     .disabled(self.saving)
                                     .on_click(cx.listener(|this, _, window, cx| {
@@ -1941,6 +1945,7 @@ impl TableView {
                                 Button::new("save-changes")
                                     .primary()
                                     .small()
+                                    .icon(icon("save"))
                                     .label(if self.saving { "Saving…" } else { "Save" })
                                     .loading(self.saving)
                                     .disabled(self.saving)
@@ -2129,11 +2134,12 @@ impl TableView {
                     .gap(px(2.))
                     .rounded(theme.radius)
                     .bg(theme.muted)
-                    .children([("Data", Mode::Data), ("Structure", Mode::Structure)].map(
-                        |(label, mode)| {
+                    .children([("Data", "rows-3", Mode::Data), ("Structure", "list-tree", Mode::Structure)].map(
+                        |(label, glyph, mode)| {
                             Button::new(label)
                                 .ghost()
                                 .small()
+                                .icon(icon(glyph))
                                 .label(label)
                                 .selected(self.mode == mode)
                                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -2309,14 +2315,14 @@ impl TableView {
                         })
                         .disabled(none_shown)
                         .dropdown_menu_with_anchor(gpui_kit::Anchor::TopRight, move |menu, _, _| {
-                            let entry = |label: &'static str, format: &'static str| {
+                            let entry = |label: &'static str, glyph: &str, format: &'static str| {
                                 let view = view.clone();
-                                PopupMenuItem::new(label).on_click(move |_, window, cx| {
+                                PopupMenuItem::new(label).icon(icon(glyph)).on_click(move |_, window, cx| {
                                     view.update(cx, |this, cx| this.export(format, window, cx))
                                 })
                             };
-                            menu.item(entry("Export as CSV", "csv"))
-                                .item(entry("Export as JSON", "json"))
+                            menu.item(entry("Export as CSV", "file-spreadsheet", "csv"))
+                                .item(entry("Export as JSON", "file-braces", "json"))
                         })
                         .into_any_element(),
                 })
@@ -2338,6 +2344,10 @@ impl TableView {
                 .cursor_pointer()
                 .when(picked, |this| this.bg(theme.accent).text_color(theme.accent_foreground))
                 .hover(|this| this.bg(theme.accent))
+                .child(match self.table.columns.iter().find(|c| c.name == item.label) {
+                    Some(column) if item.type_name.is_some() => self.column_glyph(column, cx),
+                    _ => field_icon("code", cx),
+                })
                 .child(div().min_w_0().truncate().child(item.label.clone()))
                 .child(
                     div()
@@ -2487,6 +2497,12 @@ impl TableView {
                                     row(("column", col).into())
                                         .group(group.clone())
                                         .child(tick(if on { "square-check" } else { "square" }, on))
+                                        .child(column_glyph(
+                                            column.kind,
+                                            state.keys.get(col) == Some(&true),
+                                            state.is_link(col),
+                                            cx.theme(),
+                                        ))
                                         .child(
                                             div().min_w_0().truncate().child(column.name.clone()),
                                         )
@@ -2550,6 +2566,7 @@ impl TableView {
                     .rounded(theme.radius)
                     .bg(theme.primary.opacity(0.12))
                     .text_xs()
+                    .child(icon("funnel").size_3().flex_none().text_color(theme.primary))
                     .child(div().min_w_0().truncate().child(filter.label()))
                     .child(
                         Button::new(("remove-filter", ix))
@@ -2586,30 +2603,23 @@ impl TableView {
             .child(self.grid.clone())
             .when_some(message, |this, message| {
                 this.child(
-                    v_flex()
+                    empty_state(
+                        if all_hidden {
+                            "eye-off"
+                        } else if self.is_filtered() {
+                            "search-x"
+                        } else {
+                            "table-2"
+                        },
+                        message,
+                        cx,
+                    )
                         .absolute()
                         .inset_0()
-                        .items_center()
-                        .justify_center()
-                        .gap_3()
-                        .text_sm()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(
-                            icon(if all_hidden {
-                                "eye-off"
-                            } else if self.is_filtered() {
-                                "search"
-                            } else {
-                                "table-2"
-                            })
-                                .size(em(28.))
-                                .text_color(cx.theme().muted_foreground.opacity(0.5)),
-                        )
-                        .child(message)
                         .when(!all_hidden && !self.is_filtered() && self.is_editable(cx), |this| {
                             let view = view.clone();
                             this.child(
-                                Button::new("first-row").outline().small().label("Add a row").on_click(
+                                Button::new("first-row").outline().small().icon(icon("plus")).label("Add a row").on_click(
                                     move |_, window, cx| {
                                         view.update(cx, |this, cx| this.add_row(window, cx))
                                     },
@@ -2619,7 +2629,7 @@ impl TableView {
                         .when(all_hidden, |this| {
                             let grid = self.grid.clone();
                             this.child(
-                                Button::new("show-columns").outline().small().label("Show all").on_click(
+                                Button::new("show-columns").outline().small().icon(icon("eye")).label("Show all").on_click(
                                     move |_, _, cx| {
                                         grid.update(cx, |grid, cx| grid.hide(|_| false, cx))
                                     },
@@ -2648,11 +2658,24 @@ impl TableView {
             .into_any_element()
     }
 
+    fn column_glyph(&self, column: &Column, cx: &App) -> Icon {
+        let position = self.table.columns.iter().position(|c| c.name == column.name);
+        let link = position.is_some_and(|col| self.grid.read(cx).is_link(col));
+        column_glyph(column.kind, column.primary.is_some(), link, cx.theme())
+    }
+
     fn render_structure(&self, cx: &App) -> impl IntoElement {
         let theme = cx.theme();
         let mono = theme.mono_font_family.clone();
-        let section = |title: &'static str| {
-            div().pt_5().pb_2().text_sm().font_weight(FontWeight::SEMIBOLD).child(title)
+        let section = |glyph: &str, title: &'static str| {
+            h_flex()
+                .pt_5()
+                .pb_2()
+                .gap_2()
+                .text_sm()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(icon(glyph).size_4().flex_none().text_color(theme.primary))
+                .child(title)
         };
         let row = || {
             h_flex()
@@ -2670,10 +2693,8 @@ impl TableView {
                     h_flex()
                         .w(relative(0.3))
                         .gap_2()
-                        .child(div().truncate().font_weight(FontWeight::MEDIUM).child(column.name.clone()))
-                        .when(column.primary.is_some(), |this| {
-                            this.child(icon("key-round").size_3().flex_none().text_color(theme.yellow))
-                        }),
+                        .child(self.column_glyph(column, cx))
+                        .child(div().truncate().font_weight(FontWeight::MEDIUM).child(column.name.clone())),
                 )
                 .child(
                     div()
@@ -2704,13 +2725,13 @@ impl TableView {
                 )
         });
         // Long lines are hard to follow from one side to the other.
-        let content = v_flex().max_w(em(1100.)).px_5().pb_6().child(section("Columns")).children(columns);
+        let content = v_flex().max_w(em(1100.)).px_5().pb_6().child(section("columns-3", "Columns")).children(columns);
         let content = match &self.structure {
             None => content,
             Some(Err(error)) => content.child(div().pt_5().child(error_box(error.clone(), cx))),
             Some(Ok(structure)) => content
                 .when(!structure.indexes.is_empty(), |this| {
-                    this.child(section("Indexes")).children(structure.indexes.iter().map(|index| {
+                    this.child(section("zap", "Indexes")).children(structure.indexes.iter().map(|index| {
                         row()
                             .child(
                                 div()
@@ -2734,7 +2755,7 @@ impl TableView {
                     }))
                 })
                 .when(!structure.foreign_keys.is_empty(), |this| {
-                    this.child(section("Foreign keys")).children(structure.foreign_keys.iter().map(
+                    this.child(section("link-2", "Foreign keys")).children(structure.foreign_keys.iter().map(
                         |key| {
                             row()
                                 .font_family(mono.clone())
@@ -2749,7 +2770,7 @@ impl TableView {
                 .when_some(structure.ddl.clone(), |this, ddl| {
                     let copied = ddl.clone();
                     this.child(
-                        h_flex().child(section("Definition")).child(div().flex_1()).child(
+                        h_flex().child(section("code", "Definition")).child(div().flex_1()).child(
                             Button::new("copy-ddl")
                                 .ghost()
                                 .xsmall()
@@ -2803,10 +2824,11 @@ impl TableView {
             .border_color(theme.border)
             .text_xs()
             .text_color(theme.muted_foreground)
-            .child(count)
+            .when(!count.is_empty(), |this| this.child(icon_text("rows-3", count)))
             .when(self.mode == Mode::Data, |this| {
                 this.children(selection.map(|(rows, cols)| {
-                    format!("{} × {} selected", thousands(rows.end - rows.start), cols)
+                    let text = format!("{} × {} selected", thousands(rows.end - rows.start), cols);
+                    icon_text("square-dashed", text)
                 }))
             })
             .children(self.saved.map(|count| {
@@ -2827,10 +2849,16 @@ impl TableView {
             .child(div().flex_1())
             .when(sql::read_only(self.db.engine(), &self.table).is_some(), |this| {
                 let is_view = self.table.kind == TableKind::View;
-                this.child(if is_view { "View, read-only" } else { "Read-only" })
+                this.child(icon_text("lock", if is_view { "View, read-only" } else { "Read-only" }))
             })
-            .children(self.elapsed.map(|elapsed| format!("Fetched in {}", duration(elapsed))))
+            .children(self.elapsed.map(|elapsed| {
+                icon_text("timer", format!("Fetched in {}", duration(elapsed)))
+            }))
     }
+}
+
+fn keys(table: &Table) -> Vec<bool> {
+    table.columns.iter().map(|column| column.primary.is_some()).collect()
 }
 
 /// What [`Edits::counts`] found, in words.

@@ -2,7 +2,7 @@
 
 use super::{
     grid::{self, Cell, Grid, GridEvent, Source},
-    em, icon, thousands,
+    column_glyph, em, empty_state, icon, thousands,
 };
 use crate::db::{Kind, rows::{is_abbreviated, pretty_json}};
 use gpui_kit::component::{
@@ -56,6 +56,12 @@ pub fn render<S: Source>(
                         .h_5()
                         .gap_2()
                         .text_xs()
+                        .child(column_glyph(
+                            column.kind,
+                            state.keys.get(col) == Some(&true),
+                            state.is_link(col),
+                            theme,
+                        ))
                         .child(
                             div()
                                 .font_weight(FontWeight::MEDIUM)
@@ -148,7 +154,9 @@ pub fn render<S: Source>(
                 .pr_1()
                 .border_b_1()
                 .border_color(theme.border)
+                .gap_2()
                 .text_sm()
+                .child(icon("rows-3").size_3p5().flex_none().text_color(theme.primary))
                 .child(div().flex_1().font_weight(FontWeight::MEDIUM).child(match row {
                     Some(row) => format!("Row {}", thousands(row + 1)),
                     None => "Row details".to_string(),
@@ -163,11 +171,8 @@ pub fn render<S: Source>(
                 ),
         )
         .child(if fields.is_empty() {
-            div()
-                .p_3()
-                .text_sm()
-                .text_color(theme.muted_foreground)
-                .child("Select a row to see all of its fields.")
+            empty_state("mouse-pointer-click", "Select a row to see all of its fields.", cx)
+                .flex_1()
                 .into_any_element()
         } else {
             v_flex()

@@ -198,6 +198,11 @@ impl HistoryView {
                     .rounded(theme.radius)
                     .cursor_pointer()
                     .when(selected, |this| this.bg(theme.accent))
+                    .child(if entry.failed {
+                        icon("circle-x").size_4().flex_none().text_color(theme.red)
+                    } else {
+                        icon("circle-check").size_4().flex_none().text_color(theme.green.opacity(0.8))
+                    })
                     .child(
                         v_flex()
                             .flex_1()
@@ -333,7 +338,7 @@ impl HistoryView {
                     };
                     button.danger().label(label).on_click(cx.listener(|this, _, _, cx| this.clear(cx)))
                 } else {
-                    button.ghost().label("Clear").on_click(cx.listener(|this, _, _, cx| {
+                    button.ghost().icon(icon("eraser")).label("Clear").on_click(cx.listener(|this, _, _, cx| {
                         this.clearing = true;
                         cx.notify();
                     }))
@@ -373,20 +378,13 @@ impl Render for HistoryView {
         let theme = cx.theme();
         let list = if self.shown.is_empty() {
             let message = if self.entries.is_none() {
-                ""
+                div()
             } else if !self.search.read(cx).value().trim().is_empty() {
-                "No query matches."
+                super::empty_state("search-x", "No query matches.", cx)
             } else {
-                "Queries you run will show up here."
+                super::empty_state("clock", "Queries you run will show up here.", cx)
             };
-            h_flex()
-                .flex_1()
-                .min_h_0()
-                .justify_center()
-                .text_sm()
-                .text_color(theme.muted_foreground)
-                .child(message)
-                .into_any_element()
+            message.flex_1().min_h_0().into_any_element()
         } else {
             let rows = cx.processor(|this, range, _, cx| this.render_rows(range, cx));
             uniform_list("history", self.shown.len(), rows)

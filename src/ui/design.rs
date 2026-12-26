@@ -1,8 +1,8 @@
 //! The dialog that makes a table, or changes the columns of one.
 
-use super::{em, error_box, icon, workspace::Workspace, zoom};
+use super::{column_glyph, em, error_box, icon, workspace::Workspace, zoom};
 use crate::db::{
-    self, CancellationToken, Database, Engine, Schema, Table,
+    self, CancellationToken, Database, Engine, Kind, Schema, Table,
     design::{self, Design, Draft, Plan},
     sql,
 };
@@ -430,7 +430,7 @@ impl DesignDialog {
                     Button::new(("key", id))
                         .ghost()
                         .xsmall()
-                        .icon(key_icon.text_color(if row.key { theme.primary } else { muted.opacity(0.35) }))
+                        .icon(key_icon.text_color(if row.key { theme.yellow } else { muted.opacity(0.35) }))
                         .tooltip(if row.key { "Part of the primary key" } else { "Make it the primary key" })
                         .disabled(busy)
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -440,7 +440,7 @@ impl DesignDialog {
                             })
                         })),
                 ),
-                false if row.key => this.pl_1p5().child(key_icon.text_color(theme.primary)),
+                false if row.key => this.pl_1p5().child(key_icon.text_color(theme.yellow)),
                 false => this,
             }),
         )
@@ -451,6 +451,12 @@ impl DesignDialog {
             div().w(em(TYPE)).flex_none().child(
                 Input::new(&row.type_name)
                     .small()
+                    .prefix(column_glyph(
+                        Kind::of(engine, &row.type_name.read(cx).value().trim().to_lowercase()),
+                        false,
+                        false,
+                        theme,
+                    ))
                     .aria_label("Type")
                     .disabled(busy || fixed_type)
                     .when(!fixed_type, |this| {
@@ -661,6 +667,7 @@ impl Render for DesignDialog {
                             Button::new("show-sql")
                                 .ghost()
                                 .small()
+                                .icon(icon("code"))
                                 .label(if self.show_sql { "Hide SQL" } else { "Show SQL" })
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.show_sql = !this.show_sql;
@@ -734,6 +741,7 @@ impl Render for DesignDialog {
                     .child(
                         Button::new("carry-out")
                             .map(|this| if deleted.is_empty() { this.primary() } else { this.danger() })
+                            .icon(icon("check"))
                             .label(match &self.table {
                                 None => "Create table",
                                 Some(_) => "Apply changes",
