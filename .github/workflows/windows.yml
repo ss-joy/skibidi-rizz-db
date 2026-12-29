@@ -1,0 +1,69 @@
+# Builds and tests the program for Windows and attaches the .exe to a release.
+# Runs when a release is published, or by hand: Actions > Windows > Run workflow.
+name: Windows
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release that gets the .exe, such as v1.0.0. An existing .exe is replaced.
+        required: true
+  # A change to this file tries it out. It never replaces an .exe that is already there.
+  push:
+    branches: [main]
+    paths: [.github/workflows/windows.yml]
+
+permissions:
+  contents: write
+
+concurrency: windows-release
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      EXE: target/release/skibidi-rizz-db.exe
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Find the release
+        env:
+          WANTED: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          tag=${WANTED:-$(gh release view --json tagName --jq .tagName)}
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          if [ "$tag" != "v$version" ]; then
+            echo "::error::The release is $tag, but Cargo.toml says $version."
+            exit 1
+          fi
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: Install Rust
+        run: rustup update stable --no-self-update && rustup default stable
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Test
+        run: cargo test --release --locked
+
+      - name: Attach the program to the release
+        env:
+          REPLACE: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          sha256sum "$EXE"
+          if [ "$REPLACE" = true ]; then
+            gh release upload "$TAG" "$EXE" --clobber
+          elif gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx skibidi-rizz-db.exe; then
+            echo "::notice::$TAG already has an .exe, so it was left alone."
+          else
+            gh release upload "$TAG" "$EXE"
+          fi

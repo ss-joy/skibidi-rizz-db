@@ -21,6 +21,9 @@ sudo apt install ./skibidi-rizz-db_*_amd64.deb
 nothing to install. Windows may say that it "protected your PC", because the program is not
 signed: click **More info**, then **Run anyway**.
 
+If Windows blocks it without a **Run anyway** button, Smart App Control is on. It refuses
+programs that are not signed, so Skibidi Rizz DB does not run on that computer for now.
+
 **Other Linux systems, or without installing:** the program is also a single executable,
 `skibidi-rizz-db`, that runs from anywhere, such as a USB stick.
 
