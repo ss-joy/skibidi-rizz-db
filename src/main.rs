@@ -59,7 +59,7 @@ fn main() {
     }
 
     #[cfg(target_os = "linux")]
-    graphics::choose();
+    let left_out_drivers = graphics::choose();
     Settings::move_old_folder();
     gpui_kit::application().with_assets(ui::Assets).run(move |cx| {
         gpui_kit::init(cx);
@@ -86,6 +86,12 @@ fn main() {
         });
         cx.spawn(async move |_| {
             if let Err(error) = window.await {
+                #[cfg(target_os = "linux")]
+                if left_out_drivers {
+                    eprintln!("skibidi-rizz-db: trying the other graphics drivers: {error}");
+                    let error = graphics::restart_with_all();
+                    eprintln!("skibidi-rizz-db: could not start again: {error}");
+                }
                 fail(&format!(
                     "Skibidi Rizz DB could not open a window. It needs a driver for Vulkan or OpenGL.\n{error}"
                 ));

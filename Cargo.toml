@@ -1,6 +1,6 @@
 [package]
 name = "skibidi-rizz-db"
-version = "1.1.0"
+version = "1.1.1"
 edition = "2024"
 license = "MIT"
 description = "A fast, native database client for SQLite, PostgreSQL and MySQL"
@@ -32,6 +32,7 @@ percent-encoding = "2"
 # GPUI already contains it for the same purpose.
 [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
 oo7 = { version = "0.7", default-features = false, features = ["async-std", "native_crypto"] }
+x11rb = { version = "0.13", features = ["dri3"] }
 
 # GPUI already contains it for the same purpose.
 [build-dependencies]
@@ -45,7 +46,8 @@ debug = false
 
 [profile.release]
 opt-level = 3
-lto = "thin"
-codegen-units = 4
+# Slow to build, but the program takes up less memory.
+lto = "fat"
+codegen-units = 1
 strip = true
 panic = "unwind"

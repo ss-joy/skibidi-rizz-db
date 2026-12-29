@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1 – 2026-12-30
+
+- Uses much less memory. On Linux, only the driver of the graphics card in use is loaded.
+  Should the window not open that way, the program starts again with all drivers;
+  `SKIBIDI_ALL_DRIVERS=1` always loads them all.
+- Keeps fewer rows with long values and less of SQLite files in memory.
+
 ## 1.1.0 – 2026-12-30
 
 - Long values in the row details can be folded. Very long ones start folded.

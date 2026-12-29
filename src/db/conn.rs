@@ -421,7 +421,8 @@ fn open_sqlite(path: &str) -> Result<Conn> {
     let open = || -> rusqlite::Result<rusqlite::Connection> {
         let conn = rusqlite::Connection::open_with_flags(path, flags)?;
         conn.busy_timeout(Duration::from_secs(5))?;
-        conn.pragma_update(None, "cache_size", -65536)?;
+        // In KiB, for each connection. The system keeps the file in memory as well.
+        conn.pragma_update(None, "cache_size", -16384)?;
         // Not mapped into memory: a file that gets shorter while it is read, or
         // a disk that goes away, would end the program instead of the query.
         conn.pragma_update(None, "mmap_size", 0)?;

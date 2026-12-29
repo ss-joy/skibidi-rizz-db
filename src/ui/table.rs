@@ -40,7 +40,7 @@ const PAGE: u64 = 200;
 /// Pages kept in memory: 80,000 rows around the current position.
 const MAX_PAGES: usize = 400;
 /// Fewer pages are kept when they are larger than this together.
-const MAX_BYTES: usize = 512 << 20;
+const MAX_BYTES: usize = 64 << 20;
 /// What is on screen and next to it always stays.
 const MIN_PAGES: usize = 8;
 const MAX_IN_FLIGHT: usize = 2;
