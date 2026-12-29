@@ -5,6 +5,7 @@
 The first release of Skibidi Rizz DB, a fast desktop client for SQLite, PostgreSQL and MySQL.
 For Ubuntu and Debian there is a `.deb` to install with a double click. For other Linux
 systems it is a single program: download it, make it executable, run it.
+For Windows it is a single `.exe` that needs no installation.
 
 ### What it does
 
@@ -21,7 +22,7 @@ systems it is a single program: download it, make it executable, run it.
 
 ### Requirements
 
-64-bit Intel/AMD Linux with glibc 2.31 or later (most systems from 2020 on), a Vulkan
+64-bit Windows 10 or 11, or 64-bit Intel/AMD Linux with glibc 2.31 or later (most systems from 2020 on), a Vulkan
 or OpenGL driver, and X11 or XWayland.
 
 ### Known limits
@@ -33,4 +34,5 @@ or OpenGL driver, and X11 or XWayland.
 - Deleting a row doesn't notice that someone else changed its other values.
 - By default, connections are encrypted only when the server supports it. For servers
   across the internet, set **Encryption** to **Verify**.
-- Not tested: MariaDB, and passwords in KWallet. There are no Windows or Mac builds.
+- Not tested: MariaDB, and passwords in KWallet. The program for Windows is new and less
+  tested than the one for Linux. There is no Mac build.

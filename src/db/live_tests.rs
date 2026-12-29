@@ -4,6 +4,12 @@
 use super::{sql::*, *};
 use std::time::{Duration, Instant};
 
+/// Windows refuses while the database is still open.
+fn remove(path: impl AsRef<std::path::Path>) {
+    let result = std::fs::remove_file(path);
+    assert!(cfg!(windows) || result.is_ok(), "{result:?}");
+}
+
 async fn open(variable: &str) -> Option<Arc<Database>> {
     let url = std::env::var(variable).ok()?;
     let config = ConnectionConfig::parse(&url).unwrap().normalized();
@@ -496,7 +502,7 @@ async fn sqlite_drops_tables() {
     assert!(table(&schema, "broken").columns.is_empty());
     db.drop_tables(&[table(&schema, "broken")], false).await.unwrap();
     drop(db);
-    std::fs::remove_file(path).unwrap();
+    remove(path);
 }
 
 /// PostgreSQL has more kinds of tables, and locks them.
@@ -785,7 +791,7 @@ async fn sqlite_runs_whole_statements() {
     let db = Database::connect(ConnectionConfig::sqlite(path.to_string_lossy())).await.unwrap();
     let error = db.fetch("SELECT * FROM bad", RunOptions::untyped(), &never).await.unwrap_err();
     assert!(error.contains("UTF-8"), "{error}");
-    std::fs::remove_file(path).unwrap();
+    remove(path);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -879,7 +885,7 @@ async fn sqlite_edits_rows() {
     let error = update(&db, &t, &[edit]).await.unwrap_err();
     assert!(error.contains("database is locked"), "{error}");
     drop(lock);
-    std::fs::remove_file(&path).unwrap();
+    remove(&path);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1280,7 +1286,7 @@ async fn sqlite_adds_and_deletes_rows() {
         update(&db, &table, &[doomed(&db, &table, 0).await]).await.unwrap();
         assert_eq!(db.count(&table, &[], &never).await.unwrap(), 0);
     }
-    std::fs::remove_file(&path).unwrap();
+    remove(&path);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1428,7 +1434,7 @@ async fn import(
         import::Import { path: path.clone(), format: scan.format, table, create: existing.is_none(), columns, stamp: scan.stamp };
     let done = std::sync::atomic::AtomicU64::new(0);
     let result = db.import(&import, &done, &never).await;
-    std::fs::remove_file(path).unwrap();
+    remove(path);
     result
 }
 
@@ -1530,7 +1536,7 @@ async fn importing(db: &Database, auto: &str) {
     });
     assert_eq!(db.import(&import, &done, &cancel).await, Err(CANCELLED.to_string()));
     assert!(!exists().await);
-    std::fs::remove_file(path).unwrap();
+    remove(path);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1542,7 +1548,7 @@ async fn sqlite_imports() {
     std::fs::write(&path, "").unwrap();
     let config = ConnectionConfig::sqlite(path.to_string_lossy());
     importing(&Database::connect(config).await.unwrap(), "id integer PRIMARY KEY").await;
-    std::fs::remove_file(path).unwrap();
+    remove(path);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1804,7 +1810,7 @@ async fn sqlite_with_a_broken_view() {
     let columns: Vec<_> = schema.tables.iter().map(|t| (&*t.name, t.columns.len())).collect();
     assert_eq!(columns, [("b", 1), ("bad 'one", 0), ("c", 1), ("good", 1)]);
     assert_eq!(schema.links.len(), 1);
-    std::fs::remove_file(path).unwrap();
+    remove(path);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1885,7 +1891,7 @@ async fn sqlite_designs() {
     redesign(db, "codes", "Codes", |d| d[0].type_name = "BLOB".into()).await.unwrap();
     assert_eq!(one("SELECT count(*) FROM pragma_integrity_check WHERE integrity_check = 'ok'").await, "1");
     assert_eq!(one("SELECT count(*) FROM sqlite_schema WHERE name LIKE 'skibidi%'").await, "0");
-    std::fs::remove_file(path).unwrap();
+    remove(path);
 }
 
 /// A tab with queries, and what its last statement returned.
@@ -2244,7 +2250,7 @@ async fn sqlite_shows_the_right_rows() {
         ("integer PRIMARY KEY DESC", "CASE WHEN i % 3 > 0 THEN i END"),
     ])
     .await;
-    std::fs::remove_file(path).unwrap();
+    remove(path);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -2345,7 +2351,7 @@ async fn sqlite_filters_by_cells() {
         filtering_by_cells(&db, column, &values).await;
         filtering_by_cells(&db, column, &["'5'", "'5.5'", "'0x00ff'", "'x'", "NULL"]).await;
     }
-    std::fs::remove_file(path).unwrap();
+    remove(path);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -2450,5 +2456,5 @@ async fn very_wide_and_empty_tables() {
             db.execute(&format!("DROP TABLE {name}")).await.unwrap();
         }
     }
-    std::fs::remove_file(path).unwrap();
+    remove(path);
 }

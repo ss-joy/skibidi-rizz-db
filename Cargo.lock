@@ -7044,6 +7044,7 @@ name = "skibidi-rizz-db"
 version = "1.0.0"
 dependencies = [
  "anyhow",
+ "embed-resource",
  "encoding_rs",
  "futures",
  "gpui-kit",

@@ -347,7 +347,9 @@ mod tests {
         let path = dir.join(format!("a.{extension}"));
         write(Rows::Query { db, sql, columns }, path.clone(), extension, never).await.unwrap();
         let text = std::fs::read_to_string(path).unwrap();
-        std::fs::remove_dir_all(dir).unwrap();
+        // Windows refuses while the database is still being closed.
+        let result = std::fs::remove_dir_all(dir);
+        assert!(cfg!(windows) || result.is_ok(), "{result:?}");
         text
     }
 

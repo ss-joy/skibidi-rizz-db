@@ -1,0 +1,4 @@
+# Otherwise the program for Windows would need a Microsoft package that not every
+# computer has.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

@@ -33,6 +33,10 @@ percent-encoding = "2"
 [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
 oo7 = { version = "0.7", default-features = false, features = ["async-std", "native_crypto"] }
 
+# GPUI already contains it for the same purpose.
+[build-dependencies]
+embed-resource = "3"
+
 [profile.dev]
 debug = "line-tables-only"
 [profile.dev.package."*"]

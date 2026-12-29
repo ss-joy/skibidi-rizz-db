@@ -313,11 +313,16 @@ mod tests {
         // A crash while writing.
         let mut file = std::fs::OpenOptions::new().append(true).open(path).unwrap();
         file.write_all(b"{\"at\": 5, \"sq").unwrap();
+        drop(file);
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt as _;
             std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o644)).unwrap();
-            add(path, &entry("shop", "select 1", 6)).unwrap();
+        }
+        add(path, &entry("shop", "select 1", 6)).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
             assert_eq!(std::fs::metadata(path).unwrap().permissions().mode() & 0o777, 0o600);
         }
         let sql = |sql: &str, at| (sql.to_string(), at);

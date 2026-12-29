@@ -16,6 +16,11 @@ sudo apt install ./skibidi-rizz-db_*_amd64.deb
 
 `sudo apt remove skibidi-rizz-db` removes it again; your saved connections stay.
 
+**Windows 10 or 11 (64-bit):** download `skibidi-rizz-db.exe` from the
+[latest release](https://github.com/ss-joy/skibidi-rizz-db/releases/latest) and double-click it. There is
+nothing to install. Windows may say that it "protected your PC", because the program is not
+signed: click **More info**, then **Run anyway**.
+
 **Other Linux systems, or without installing:** the program is also a single executable,
 `skibidi-rizz-db`, that runs from anywhere, such as a USB stick.
 
@@ -127,7 +132,8 @@ there, the ones before it are saved, and Skibidi Rizz DB says so.
 ## Settings and passwords
 
 Connections, open tabs with their filters, and unfinished queries are kept in
-`~/.config/skibidi-rizz-db/settings.json`. That includes a password you type into a query and
+`~/.config/skibidi-rizz-db/settings.json`, on Windows in
+`%APPDATA%\skibidi-rizz-db\settings.json`. That includes a password you type into a query and
 leave open there.
 Set `SKIBIDI_CONFIG_DIR` to keep them elsewhere, such as next to the program on a
 USB stick.
@@ -153,7 +159,9 @@ all after the first 100 of one **Run all**. **Clear** in the history empties it.
 
 ## Requirements
 
-64-bit Intel/AMD Linux with glibc 2.31 or later, a Vulkan or OpenGL driver, and X11
+On Windows: 64-bit Windows 10 or 11.
+
+On Linux: a 64-bit Intel or AMD computer with glibc 2.31 or later, a Vulkan or OpenGL driver, and X11
 with `libxcb` and `libxkbcommon-x11`, which nearly every desktop has. On Wayland it
 runs through XWayland.
 
@@ -174,4 +182,9 @@ cargo build --release    # creates target/release/skibidi-rizz-db
 
 A program built this way needs a glibc at least as new as the build machine's.
 `packaging/deb.sh` makes the `.deb` from the finished program in `dist`.
+
+On Windows, install Rust and the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/)
+with "Desktop development with C++". `cargo build --release` then creates
+`target\release\skibidi-rizz-db.exe`, which runs on any 64-bit Windows 10 or 11.
+
 See [tests/README.md](tests/README.md) for testing against real databases.
