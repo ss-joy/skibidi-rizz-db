@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0 – 2026-12-30
+
+- Long values in the row details can be folded. Very long ones start folded.
+
 ## 1.0.0 – 2026-12-26
 
 The first release of Skibidi Rizz DB, a fast desktop client for SQLite, PostgreSQL and MySQL.

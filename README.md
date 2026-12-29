@@ -65,6 +65,8 @@ chmod +x skibidi-rizz-db                             # once, after downloading
 - Point at a cell that refers to another table and click its arrow to open that
   row, or Ctrl+click the cell. Right-click any row, or look at its details, for
   the rows in other tables that refer to it. They open in a tab of their own.
+- In the row details, click the name above a long value to fold it or open it again.
+  Very long ones start folded. It stays that way for the other rows of the table.
 - Query tabs suggest tables, columns and keywords while you type, depending on
   where you are: tables after `from`, and only the columns of `c` after `c.`. Tab
   or Enter takes one, ↓ and ↑ choose, Esc closes the list, Ctrl+Space opens it.

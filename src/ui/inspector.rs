@@ -2,7 +2,7 @@
 
 use super::{
     grid::{self, Cell, Grid, GridEvent, Source},
-    column_glyph, em, empty_state, icon, thousands,
+    column_glyph, em, empty_state, icon, one_line, thousands,
 };
 use crate::db::{Kind, rows::{is_abbreviated, pretty_json}};
 use gpui_kit::component::{
@@ -15,6 +15,15 @@ use gpui_kit::*;
 
 /// Longer values are cut for display; copying still takes all of it.
 const MAX_SHOWN: usize = 20_000;
+
+/// Values with more lines than this can be folded.
+const FOLDABLE_LINES: usize = 4;
+
+/// Values with more lines than this are folded until they are opened.
+const FOLDED_LINES: usize = 15;
+
+/// About as many characters fit on a line at the normal width of the panel.
+const LINE_CHARS: usize = 40;
 
 pub fn render<S: Source>(
     grid: &Entity<Grid<S>>,
@@ -43,6 +52,18 @@ pub fn render<S: Source>(
             };
             let empty = value.as_ref().is_some_and(|v| v.is_empty());
             let is_null = value.is_none();
+            let lines = if is_null { 1 } else { line_count(&shown) };
+            // `None` when the value is too short to be folded.
+            let folded = (lines > FOLDABLE_LINES)
+                .then(|| state.folded(col).unwrap_or(lines > FOLDED_LINES));
+            let shown = match folded {
+                Some(true) => {
+                    let start: String = shown.chars().take(400).collect();
+                    // Without the indentation, which would only leave gaps.
+                    one_line(&start.split_whitespace().collect::<Vec<_>>().join(" "))
+                }
+                _ => shown,
+            };
             let group = SharedString::from(format!("field-{col}"));
             v_flex()
                 .group(group.clone())
@@ -56,25 +77,54 @@ pub fn render<S: Source>(
                         .h_5()
                         .gap_2()
                         .text_xs()
-                        .child(column_glyph(
-                            column.kind,
-                            state.keys.get(col) == Some(&true),
-                            state.is_link(col),
-                            theme,
-                        ))
                         .child(
-                            div()
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(theme.muted_foreground)
-                                .child(column.name.clone()),
-                        )
-                        .child(
-                            div()
+                            h_flex()
+                                .id(("fold", col))
                                 .flex_1()
                                 .min_w_0()
-                                .truncate()
-                                .text_color(theme.muted_foreground.opacity(0.6))
-                                .child(column.type_name.clone()),
+                                .h_full()
+                                .gap_2()
+                                .child(column_glyph(
+                                    column.kind,
+                                    state.keys.get(col) == Some(&true),
+                                    state.is_link(col),
+                                    theme,
+                                ))
+                                .child(
+                                    div()
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(theme.muted_foreground)
+                                        .child(column.name.clone()),
+                                )
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .truncate()
+                                        .text_color(theme.muted_foreground.opacity(0.6))
+                                        .child(column.type_name.clone()),
+                                )
+                                .when_some(folded, |this, folded| {
+                                    let grid = grid.clone();
+                                    let chevron =
+                                        if folded { "chevron-right" } else { "chevron-down" };
+                                    this.cursor_pointer()
+                                        .child(
+                                            div()
+                                                .flex_none()
+                                                .text_color(theme.muted_foreground.opacity(0.6))
+                                                .child(format!("{} lines", thousands(lines as u64))),
+                                        )
+                                        .child(
+                                            icon(chevron)
+                                                .size_3p5()
+                                                .flex_none()
+                                                .text_color(theme.muted_foreground),
+                                        )
+                                        .on_click(move |_, _, cx| {
+                                            grid.update(cx, |grid, cx| grid.fold(col, !folded, cx))
+                                        })
+                                }),
                         )
                         .when_some(state.jump_from(row, col), |this, jump| {
                             let grid = grid.clone();
@@ -119,6 +169,7 @@ pub fn render<S: Source>(
                     div()
                         .font_family(theme.mono_font_family.clone())
                         .text_size(em(12.5))
+                        .when(folded == Some(true), |this| this.truncate())
                         .when(is_null || empty, |this| {
                             this.text_color(theme.muted_foreground.opacity(0.6))
                         })
@@ -211,5 +262,27 @@ fn pretty(text: &str, kind: Kind) -> String {
     match formatted.char_indices().nth(MAX_SHOWN) {
         Some((end, _)) => format!("{}…", &formatted[..end]),
         None => formatted,
+    }
+}
+
+/// About how many lines a value takes up, with those too long for the panel wrapped.
+fn line_count(text: &str) -> usize {
+    text.lines().map(|line| line.chars().count().div_ceil(LINE_CHARS).max(1)).sum()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use core::prelude::v1::test;
+
+    #[test]
+    fn counts_lines() {
+        assert_eq!(line_count(""), 0);
+        assert_eq!(line_count("short"), 1);
+        assert_eq!(line_count("a\n\nb"), 3);
+        // Long text without any line break is just as much to scroll past.
+        assert_eq!(line_count(&"ü".repeat(LINE_CHARS)), 1);
+        assert_eq!(line_count(&"ü".repeat(LINE_CHARS * 20 + 1)), 21);
+        assert_eq!(line_count(&pretty(r#"{"a":[1,2],"b":{}}"#, Kind::Json)), 7);
     }
 }

@@ -7041,7 +7041,7 @@ checksum = "cec46f711611ccc34f2e73b2c8a1ae785dc993c84467a374c7f9f70cc30acfb5"
 
 [[package]]
 name = "skibidi-rizz-db"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "embed-resource",

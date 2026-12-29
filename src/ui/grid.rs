@@ -19,7 +19,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use std::{ops::Range, rc::Rc, sync::Arc, time::Instant};
+use std::{collections::HashMap, ops::Range, rc::Rc, sync::Arc, time::Instant};
 
 actions!(grid, [NextCell, PreviousCell]);
 
@@ -222,6 +222,9 @@ pub struct Grid<S: Source> {
     widths: Vec<f32>,
     /// Columns that are left out, by their position in `columns`.
     hidden: Vec<bool>,
+    /// Columns whose long values were folded or unfolded by hand in the row details.
+    /// By name, so that it stays for other rows and when the columns are loaded again.
+    folded: HashMap<String, bool>,
     sort: Option<(usize, bool)>,
     /// Offers "filter by this value" and hiding columns in the context menu.
     pub filterable: bool,
@@ -293,6 +296,7 @@ impl<S: Source> Grid<S> {
             columns: Rc::from([]),
             widths: Vec::new(),
             hidden: Vec::new(),
+            folded: HashMap::new(),
             sort: None,
             filterable: false,
             picking: false,
@@ -339,6 +343,19 @@ impl<S: Source> Grid<S> {
 
     pub fn is_hidden(&self, col: usize) -> bool {
         self.hidden[col]
+    }
+
+    /// Whether the row details were told to fold the column, or not to.
+    pub fn folded(&self, col: usize) -> Option<bool> {
+        self.folded.get(&*self.columns[col].name).copied()
+    }
+
+    pub fn fold(&mut self, col: usize, folded: bool, cx: &mut Context<Self>) {
+        // The columns can be others by the time of the click.
+        if let Some(column) = self.columns.get(col) {
+            self.folded.insert(column.name.to_string(), folded);
+            cx.notify();
+        }
     }
 
     /// Decides for every column whether it is hidden.
